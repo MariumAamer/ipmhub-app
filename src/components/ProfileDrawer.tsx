@@ -20,7 +20,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {logoutUser} from '../api/authApi';
 import LogoutConfirmDialog from './LogoutConfirmDialog';
 import {drawerCache, isDrawerFresh, DRAWER_TTL_MS} from '../api/drawerCache';
-import {emailForDisplay} from '../utils/displayEmail';
+import {emailForDisplay, cleanDisplayName} from '../utils/displayEmail';
 
 const {width: SCREEN_WIDTH} = Dimensions.get('window');
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.85;
@@ -166,6 +166,25 @@ const MembershipIcon = () => (
   </Svg>
 );
 
+// PM Directory — from Figma. Shape is 12.135 x 10.488 (Figma layer size),
+// drawn 1:1; the box adds only the 0.275px half-stroke on each side so the
+// 0.55 stroke isn't clipped and the glyph centres in its 24px slot.
+const PMDirectoryIcon = () => (
+  <Svg width={12.686} height={11.038} viewBox="0 0 12.686 11.038" fill="none">
+    <Path d="M7.41545 2.88615C7.41545 3.19391 7.34045 3.47762 7.19045 3.73729C7.03045 3.99696 6.81545 4.20374 6.54544 4.35761C6.27544 4.51149 5.98544 4.58843 5.67544 4.58843C5.35543 4.58843 5.06043 4.51149 4.79043 4.35761C4.52043 4.20374 4.30542 3.99696 4.14542 3.73729C3.98542 3.47762 3.90542 3.19391 3.90542 2.88615C3.90542 2.57839 3.98542 2.29468 4.14542 2.03501C4.30542 1.76572 4.52043 1.55414 4.79043 1.40026C5.05043 1.24638 5.34043 1.16944 5.66044 1.16944C5.98044 1.16944 6.27544 1.24638 6.54544 1.40026C6.81545 1.55414 7.03045 1.76572 7.19045 2.03501C7.34045 2.29468 7.41545 2.57839 7.41545 2.88615ZM5.66044 5.48285C6.15044 5.48285 6.60044 5.36744 7.01045 5.13662C7.42045 4.89619 7.75045 4.57881 8.00046 4.1845C8.24046 3.79019 8.36046 3.3574 8.36046 2.88615C8.36046 2.4149 8.24046 1.98211 8.00046 1.5878C7.75045 1.18387 7.42045 0.866495 7.01045 0.635677C6.60044 0.395242 6.15044 0.275024 5.66044 0.275024C5.17043 0.275024 4.72043 0.395242 4.31042 0.635677C3.90042 0.866495 3.57542 1.18387 3.33542 1.5878C3.09541 1.98211 2.97541 2.4149 2.97541 2.88615C2.97541 3.3574 3.09541 3.79019 3.33542 4.1845C3.57542 4.57881 3.90042 4.89619 4.31042 5.13662C4.72043 5.36744 5.17043 5.48285 5.66044 5.48285ZM10.7305 9.08938C10.6005 9.08938 10.4955 9.13266 10.4155 9.21921C10.3255 9.30577 10.2805 9.41637 10.2805 9.55101C10.2805 9.60872 10.2455 9.67123 10.1755 9.73855C10.0955 9.81549 9.98047 9.85396 9.83047 9.85396H1.6854C1.5354 9.85396 1.4154 9.81549 1.3254 9.73855C1.2554 9.68085 1.2204 9.61834 1.2204 9.55101V9.43561C1.3004 9.07976 1.4704 8.75758 1.7304 8.46906C1.98041 8.17092 2.30541 7.93048 2.70541 7.74775C3.09541 7.56502 3.52542 7.46885 3.99542 7.45923L7.46045 7.4448C7.59045 7.4448 7.70045 7.40152 7.79045 7.31497C7.88046 7.22841 7.92546 7.12262 7.92546 6.99759C7.92546 6.87257 7.88046 6.76678 7.79045 6.68022C7.70045 6.59366 7.59045 6.55038 7.46045 6.55038H3.96542C3.37542 6.56962 2.82041 6.69945 2.30041 6.93989C1.7804 7.17071 1.3454 7.48808 0.995397 7.89201C0.645394 8.29594 0.415392 8.75277 0.305391 9.26249L0.275391 9.52216V9.52216V9.55101C0.275391 9.90686 0.425392 10.2002 0.725394 10.431C1.0054 10.6522 1.3254 10.7628 1.6854 10.7628H9.84547C10.2055 10.7532 10.5255 10.6378 10.8055 10.4166C11.0955 10.1761 11.2355 9.87801 11.2255 9.52216C11.2155 9.39714 11.1655 9.29135 11.0755 9.20479C10.9755 9.11823 10.8605 9.07976 10.7305 9.08938ZM9.09546 6.29071C9.09546 6.39651 9.13547 6.48787 9.21547 6.56481C9.29547 6.64175 9.39047 6.68022 9.50047 6.68022H10.3405V7.48808C10.3405 7.59387 10.3805 7.68524 10.4605 7.76218C10.5405 7.83912 10.6355 7.87759 10.7455 7.87759C10.8555 7.87759 10.9505 7.83912 11.0305 7.76218C11.1105 7.68524 11.1505 7.59387 11.1505 7.48808V6.68022H12.0055C12.1155 6.68022 12.2105 6.64175 12.2905 6.56481C12.3705 6.48787 12.4105 6.39651 12.4105 6.29071C12.4105 6.18492 12.3705 6.09356 12.2905 6.01662C12.2105 5.93968 12.1155 5.90121 12.0055 5.90121H11.1505V5.07892C11.1505 4.97313 11.1105 4.88176 11.0305 4.80482C10.9505 4.72788 10.8555 4.68941 10.7455 4.68941C10.6355 4.68941 10.5405 4.72788 10.4605 4.80482C10.3805 4.88176 10.3405 4.97313 10.3405 5.07892V5.90121H9.50047C9.39047 5.90121 9.29547 5.93968 9.21547 6.01662C9.13547 6.09356 9.09546 6.18492 9.09546 6.29071Z" fill="#192546" strokeWidth={0.55} stroke="#192546"/>
+  </Svg>
+);
+
+// Members — from Figma (15x15, outline, #192546)
+const MembersIcon = () => (
+  <Svg width={15} height={15} viewBox="0 0 15 15" fill="none">
+    <Path d="M10 13.125V11.875C10 11.212 9.73661 10.5761 9.26777 10.1072C8.79893 9.63839 8.16304 9.375 7.5 9.375H3.75C3.08696 9.375 2.45107 9.63839 1.98223 10.1072C1.51339 10.5761 1.25 11.212 1.25 11.875V13.125" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546"/>
+    <Path d="M8.125 4.375C8.125 5.75571 7.00571 6.875 5.625 6.875C4.24429 6.875 3.125 5.75571 3.125 4.375C3.125 2.99429 4.24429 1.875 5.625 1.875C7.00571 1.875 8.125 2.99429 8.125 4.375Z" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546"/>
+    <Path d="M13.75 13.125V11.875C13.7496 11.3211 13.5652 10.783 13.2259 10.3452C12.8865 9.9074 12.4113 9.59472 11.875 9.45624" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546"/>
+    <Path d="M10 1.95624C10.5378 2.09393 11.0144 2.40668 11.3548 2.84518C11.6952 3.28369 11.8799 3.82301 11.8799 4.37811C11.8799 4.93322 11.6952 5.47254 11.3548 5.91104C11.0144 6.34955 10.5378 6.6623 10 6.79999" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546"/>
+  </Svg>
+);
+
 const EventsIcon = () => (
   <Svg width={15} height={15} viewBox="0 0 15 15" fill="none">
     <Path d="M11.875 1.25H11.25V0.625C11.25 0.28 10.97 0 10.625 0C10.28 0 10 0.28 10 0.625V1.25H5V0.625C5 0.28 4.72 0 4.375 0C4.03 0 3.75 0.28 3.75 0.625V1.25H3.125C1.40188 1.25 0 2.65188 0 4.375V11.875C0 13.5981 1.40188 15 3.125 15H11.875C13.5981 15 15 13.5981 15 11.875V4.375C15 2.65188 13.5981 1.25 11.875 1.25ZM3.125 2.5H11.875C12.9088 2.5 13.75 3.34125 13.75 4.375V5H1.25V4.375C1.25 3.34125 2.09125 2.5 3.125 2.5ZM11.875 13.75H3.125C2.09125 13.75 1.25 12.9088 1.25 11.875V6.25H13.75V11.875C13.75 12.9088 12.9088 13.75 11.875 13.75ZM10.2481 9.595C10.2481 9.83187 10.0831 10.0312 9.89438 10.1363L8.91687 10.68L9.35063 11.8631C9.43438 12.0925 9.35875 12.3494 9.16375 12.4963C8.96438 12.6462 8.68938 12.6444 8.49188 12.4919L7.51938 11.74L6.54688 12.4919C6.34938 12.6444 6.07437 12.6462 5.875 12.4963C5.68 12.3494 5.60437 12.0925 5.68812 11.8631L6.12188 10.68L5.14437 10.1363C4.95563 10.0312 4.79063 9.83187 4.79063 9.595C4.79063 9.39437 4.965 9.1725 5.2475 9.1725H6.65187L7.02438 7.74563C7.08313 7.51937 7.28625 7.36188 7.51938 7.3575C7.7525 7.36188 7.95563 7.51937 8.01438 7.74563L8.38688 9.1725H9.79125C10.0738 9.1725 10.2481 9.39375 10.2481 9.595Z" fill="#192546"/>
@@ -221,6 +240,23 @@ const LogoutIcon = () => (
   </Svg>
 );
 
+const UpgradeIcon = () => (
+  <Svg width={15} height={15} viewBox="0 0 15 15" fill="none">
+    <Path
+      d="M13.875 7.5C13.875 3.97921 11.0208 1.125 7.5 1.125C3.97921 1.125 1.125 3.97921 1.125 7.5C1.125 11.0208 3.97921 13.875 7.5 13.875C11.0208 13.875 13.875 11.0208 13.875 7.5ZM15 7.5C15 11.6421 11.6421 15 7.5 15C3.35789 15 0 11.6421 0 7.5C0 3.35789 3.35789 0 7.5 0C11.6421 0 15 3.35789 15 7.5Z"
+      fill="#192546"
+    />
+    <Path
+      d="M6.9375 10.3125V4.6875C6.9375 4.37684 7.18934 4.125 7.5 4.125C7.81066 4.125 8.0625 4.37684 8.0625 4.6875V10.3125C8.0625 10.6232 7.81066 10.875 7.5 10.875C7.18934 10.875 6.9375 10.6232 6.9375 10.3125Z"
+      fill="#192546"
+    />
+    <Path
+      d="M7.14473 4.25106C7.36567 4.07083 7.69171 4.08393 7.89766 4.28988L10.5227 6.91488C10.7423 7.13455 10.7423 7.49062 10.5227 7.71029C10.303 7.92996 9.94692 7.92996 9.72725 7.71029L7.49996 5.483L5.27266 7.71029C5.05299 7.92996 4.69692 7.92996 4.47725 7.71029C4.25758 7.49062 4.25758 7.13455 4.47725 6.91488L7.10225 4.28988L7.14473 4.25106Z"
+      fill="#192546"
+    />
+  </Svg>
+);
+
 const PrivacyIcon = () => (
   <Svg width={15} height={15} viewBox="0 0 15 15" fill="none">
     <Path
@@ -234,8 +270,12 @@ const PrivacyIcon = () => (
 const MENU_ITEMS = [
   {key: 'Courses',        Icon: CourseIcon,         screen: 'Courses'},
   {key: 'Certifications', Icon: CertificationsIcon, screen: 'Certifications'},
-  {key: 'Membership',     Icon: MembershipIcon,     screen: 'Feed'},
-  {key: 'Events',         Icon: EventsIcon,         screen: 'Events'},
+  {key: 'Membership',     Icon: MembershipIcon,     screen: 'MyMembership'},
+  // Figma: PMDirectory + Members sit between Membership and Events.
+  // TODO: the 'Members' route isn't registered in AppNavigator yet.
+  {key: 'PMDirectory',    Icon: PMDirectoryIcon,    screen: 'PMDirectory'},
+  {key: 'Members',        Icon: MembersIcon,        screen: 'Members'},
+  {key: 'Events',        Icon: EventsIcon,         screen: 'Events'},
   {key: "PDU's",          Icon: PDUsIcon,           screen: 'PDUsTracker'},
   {key: 'Badges',         Icon: BadgesMenuIcon,     screen: 'Badges'},
   {key: 'Store',          Icon: StoreIcon,          screen: 'Store'},
@@ -243,11 +283,19 @@ const MENU_ITEMS = [
   {key: 'Help & Support', Icon: HelpIcon,           screen: 'HelpSupport'},
 ];
 
-// iOS: the "Store" and "Membership" entries are hidden from the drawer
-// (kept on Android). The screens/routes themselves are untouched.
-const IOS_HIDDEN_MENU_KEYS = ['Store', 'Membership'];
+// iOS: the "Store" entry is hidden from the drawer (kept on Android) — it
+// sells outside In-App Purchase (Guideline 3.1.1). "Membership" is shown on
+// iOS: memberships are bought through Apple In-App Purchase.
+const IOS_HIDDEN_MENU_KEYS = ['Store'];
+// Not in this release (both platforms): Gold/Silver membership, PM Directory
+// and Members. Their screens are kept out of the build — remove a key here
+// and re-enable its route in AppNavigator to bring it back.
+const RELEASE_HIDDEN_MENU_KEYS = ['Membership', 'PMDirectory', 'Members'];
+const SHOW_UPGRADE = false;
 const VISIBLE_MENU_ITEMS = MENU_ITEMS.filter(
-  item => !(Platform.OS === 'ios' && IOS_HIDDEN_MENU_KEYS.includes(item.key)),
+  item =>
+    !RELEASE_HIDDEN_MENU_KEYS.includes(item.key) &&
+    !(Platform.OS === 'ios' && IOS_HIDDEN_MENU_KEYS.includes(item.key)),
 );
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -464,7 +512,11 @@ const ProfileDrawer = ({visible, onClose, navigation}: ProfileDrawerProps) => {
   // ── Derived values ────────────────────────────────────────────────────────
   const firstName    = getXProfileByName(profile, 'First Name');
   const lastName     = getXProfileByName(profile, 'Last Name');
-  const fullName     = [firstName, lastName].filter(Boolean).join(' ') || profile?.name || 'IPM Member';
+  const realName     = [firstName, lastName].filter(Boolean).join(' ') || cleanDisplayName(profile?.name);
+  // No real name yet (e.g. Apple "Hide My Email" with no name shared) — show a
+  // neutral placeholder plus an "Add your name" link instead of the relay slug.
+  const needsName    = !!profile && !realName;
+  const fullName     = realName || 'IPM Member';
   const avatar       = profile?.avatar_urls?.thumb || profile?.avatar_urls?.full || null;
   const following    = profile?.following ?? 0;
   const followers    = profile?.followers ?? 0;
@@ -529,6 +581,11 @@ const ProfileDrawer = ({visible, onClose, navigation}: ProfileDrawerProps) => {
           <View style={styles.topFrame}>
 
             <Text style={styles.profileName}>{fullName}</Text>
+            {needsName ? (
+              <TouchableOpacity onPress={() => handleNavItem('EditProfileDetails')} hitSlop={{top: 6, bottom: 6, left: 10, right: 10}}>
+                <Text style={styles.addNameLink}>Add your name</Text>
+              </TouchableOpacity>
+            ) : null}
 
             {/* Tight gap between name and job title */}
             {jobTitle ? (
@@ -648,20 +705,41 @@ const ProfileDrawer = ({visible, onClose, navigation}: ProfileDrawerProps) => {
               marginBottom instead. ── */}
           <View style={styles.actionsFrame}>
             <View style={styles.actionsDividerLine} />
+            {/* Upgrade / Log Out / Privacy Policy use the exact same row,
+                icon slot and label styles as the menu items above
+                (menuItem / menuIconWrap / menuLabel) so they match. */}
+            {/* Upgrade — opens Membership › Choose a plan (ChoosePlanScreen).
+                Both platforms: purchases go through Google Play Billing on
+                Android and Apple In-App Purchase on iOS (Guideline 3.1.1). */}
+            {SHOW_UPGRADE ? (
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={() => handleNavItem('ChoosePlan')}
+                activeOpacity={0.7}>
+                <View style={styles.menuIconWrap}>
+                  <UpgradeIcon />
+                </View>
+                <Text style={styles.menuLabel}>{'Upgrade'}</Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
-              style={styles.actionRow}
+              style={styles.menuItem}
               onPress={handleLogout}
               activeOpacity={0.7}>
-              <LogoutIcon />
-              <Text style={styles.actionLabel}>{'Log Out'}</Text>
+              <View style={styles.menuIconWrap}>
+                <LogoutIcon />
+              </View>
+              <Text style={[styles.menuLabel, styles.logoutLabel]}>{'Log Out'}</Text>
               <Text style={styles.actionEmail} numberOfLines={1}>{emailForDisplay(email)}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.actionRow, styles.actionRowLast]}
+              style={styles.menuItem}
               onPress={() => handleNavItem('PrivacyPolicy')}
               activeOpacity={0.7}>
-              <PrivacyIcon />
-              <Text style={styles.actionLabel}>{'Privacy Policy'}</Text>
+              <View style={styles.menuIconWrap}>
+                <PrivacyIcon />
+              </View>
+              <Text style={styles.menuLabel}>{'Privacy Policy'}</Text>
             </TouchableOpacity>
           </View>
 
@@ -738,6 +816,15 @@ const styles = StyleSheet.create({
   },
 
   // Name — Heading/H2 Runda Bold 18px #192546
+  addNameLink: {
+    fontFamily: 'Runda',
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2E5BFF',
+    textAlign: 'center',
+    marginTop: 4,
+    textDecorationLine: 'underline',
+  },
   profileName: {
     fontFamily: 'Runda',
     fontSize: 18,
@@ -921,36 +1008,19 @@ const styles = StyleSheet.create({
   // display:flex; padding-bottom:24; flex-direction:column;
   // align-items:flex-start; gap:24; align-self:stretch;
   actionsFrame: {
-    paddingTop: 8,
-    paddingBottom: 24,
     flexDirection: 'column',
-    alignItems: 'flex-start',
     alignSelf: 'stretch',
+    paddingBottom: 8,
   },
-  // Line above Log Out: height:1px; align-self:stretch; background:#E8E9F1.
-  // marginBottom stands in for the frame's 24px gap (gap is unreliable on
-  // Android/Hermes for this codebase — see technical-learnings).
+  // 1px #E8E9F1 line between Help & Support and Upgrade.
   actionsDividerLine: {
     height: 1,
     alignSelf: 'stretch',
     backgroundColor: '#E8E9F1',
-    marginBottom: 24,
+    marginVertical: 8,
   },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    paddingHorizontal: 24,
-    marginBottom: 24,
-  },
-  actionRowLast: {marginBottom: 0},
-  actionLabel: {
-    marginLeft: 10,
-    fontFamily: 'Runda',
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#192546',
-  },
+  // Log Out label sizes to its text so the email can fill the rest of the row.
+  logoutLabel: {flex: 0},
   // Account email shown in parallel to Log Out, right-aligned.
   actionEmail: {
     flex: 1,

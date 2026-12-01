@@ -17,9 +17,22 @@ import {
   Platform,
 } from 'react-native';
 import {SafeAreaProvider, useSafeAreaInsets} from 'react-native-safe-area-context';
+import Svg, {Path} from 'react-native-svg';
 import {SearchIcon, FilterIcon} from './forumsIcons';
 
 const {height: SCREEN_HEIGHT} = Dimensions.get('window');
+
+// Sheet-close "✕" — exact Figma path (2026-11-26, from the PMDirectory Sort
+// sheet spec). Used by every sheet's close button below; pass the color each
+// context already used so this is a pure glyph→vector swap, no recolor.
+export const CloseIcon = ({color = '#C5C6CC'}: {color?: string}) => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path
+      d="M5.79914 6.67986L9.01914 9.89981L5.79914 13.0998C5.67914 13.2198 5.61914 13.3664 5.61914 13.5397C5.61914 13.7131 5.67914 13.8597 5.79914 13.9797C5.91914 14.0997 6.06581 14.1597 6.23914 14.1597C6.41247 14.1597 6.55914 14.0997 6.67914 13.9797L9.89914 10.7798L13.0991 13.9797C13.2191 14.0997 13.3658 14.1597 13.5391 14.1597C13.7125 14.1597 13.8591 14.0997 13.9791 13.9797C14.0991 13.8597 14.1591 13.7131 14.1591 13.5397C14.1591 13.3664 14.0991 13.2198 13.9791 13.0998L10.7791 9.89981L13.9791 6.67986C14.0991 6.55986 14.1591 6.41319 14.1591 6.23986C14.1591 6.06653 14.0991 5.91987 13.9791 5.79987C13.8591 5.67987 13.7125 5.61987 13.5391 5.61987C13.3658 5.61987 13.2191 5.67987 13.0991 5.79987L9.89914 8.99982L6.67914 5.79987C6.55914 5.67987 6.41247 5.61987 6.23914 5.61987C6.06581 5.61987 5.91914 5.67987 5.79914 5.79987C5.67914 5.91987 5.61914 6.06653 5.61914 6.23986C5.61914 6.41319 5.67914 6.55986 5.79914 6.67986Z"
+      fill={color}
+    />
+  </Svg>
+);
 
 // ─── Search + filter row ────────────────────────────────────────────────────
 export interface SearchRowButton {
@@ -99,7 +112,7 @@ const SheetFrame = ({
             <View style={st.sheetHeader}>
               <Text style={st.sheetTitle}>{title}</Text>
               <TouchableOpacity onPress={onClose} style={st.closeBtn} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-                <Text style={st.closeIcon}>{'✕'}</Text>
+                <CloseIcon color="#8F9098" />
               </TouchableOpacity>
             </View>
             {children}
@@ -361,21 +374,24 @@ export const SortSheet = ({
           <View style={st.sortHeader}>
             <Text style={st.sortTitle}>{title}</Text>
             <TouchableOpacity onPress={onClose} style={st.sortCloseBtn} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
-              <Text style={st.sortCloseIcon}>{'✕'}</Text>
+              <CloseIcon color="#C5C6CC" />
             </TouchableOpacity>
           </View>
           <View style={st.sortDivider} />
-          {options.map(o => (
-            <TouchableOpacity
-              key={o.id}
-              style={st.sortRow}
-              onPress={() => {
-                onSelect(o.id);
-                onClose();
-              }}>
-              <Text style={[st.sortRowText, selectedId === o.id && st.sortRowTextActive]}>{o.label}</Text>
-            </TouchableOpacity>
-          ))}
+          {options.map(o => {
+            const sel = selectedId === o.id;
+            return (
+              <TouchableOpacity
+                key={o.id}
+                style={[st.sortRow, sel && st.sortRowActive]}
+                onPress={() => {
+                  onSelect(o.id);
+                  onClose();
+                }}>
+                <Text style={[st.sortRowText, sel && st.sortRowTextActive]}>{o.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
           <BottomInset />
         </View>
       </View>
@@ -450,7 +466,6 @@ const st = StyleSheet.create({
     letterSpacing: 0.08,
   },
   closeBtn: {position: 'absolute', right: 0, padding: 4},
-  closeIcon: {fontSize: 16, color: '#8F9098'},
   sectionLabel: {
     color: '#192546',
     fontFamily: 'Runda',
@@ -492,18 +507,26 @@ const st = StyleSheet.create({
     paddingHorizontal: 24,
   },
   sortTitle: {
+    // Heading/H3 — matches sheetTitle above; this one was previously 700
+    // where sheetTitle is 500, confirmed a bug by the PMDirectory Sort spec.
     color: '#0C4D91',
     textAlign: 'center',
-    fontFamily: 'Runda',
+    fontFamily: 'Runda-Medium',
     fontSize: 16,
-    fontWeight: '700',
     lineHeight: 20,
     letterSpacing: 0.08,
   },
   sortCloseBtn: {position: 'absolute', right: 24, padding: 2},
-  sortCloseIcon: {fontSize: 18, color: '#C5C6CC'},
   sortDivider: {height: 1, width: '100%', backgroundColor: '#E8E9F1'},
-  sortRow: {height: 41, width: '100%', justifyContent: 'center', paddingHorizontal: 24},
-  sortRowText: {color: '#192546', fontFamily: 'Runda', fontSize: 14, fontWeight: '700'},
-  sortRowTextActive: {color: '#0C4D91'},
+  sortRow: {
+    height: 56,
+    width: '100%',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    borderRadius: 5,
+  },
+  sortRowActive: {backgroundColor: '#E8E9F1'},
+  // Action/Action L
+  sortRowText: {color: '#192546', fontFamily: 'Runda-Medium', fontSize: 14},
+  sortRowTextActive: {color: '#46B0E3'},
 });

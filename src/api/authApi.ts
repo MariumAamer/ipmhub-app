@@ -6,6 +6,7 @@ import {
 } from './credentialsCache';
 import {clearNetworkCache} from './networkLayer';
 import {resetSessionState} from './sessionReset';
+import {isApplePrivateRelay, cleanDisplayName} from '../utils/displayEmail';
 
 const BASE_URL = 'https://hub.instituteprojectmanagement.com/wp-json';
 
@@ -192,14 +193,15 @@ const buildSocialAuthUser = async (
   provider: 'google' | 'linkedin' | 'apple',
 ): Promise<AuthUser> => {
   const email = data.user_email || '';
-  const emailPrefix = email.split('@')[0] || '';
+  // Never turn an Apple private-relay address into a visible name.
+  const emailPrefix = isApplePrivateRelay(email) ? '' : email.split('@')[0] || '';
 
-  let displayName = data.user_display_name || '';
+  let displayName = cleanDisplayName(data.user_display_name);
   let username = data.user_nicename || '';
 
   if (!displayName || !username) {
     const profile = await fetchProfileFields(data.token);
-    displayName = displayName || profile?.displayName || emailPrefix;
+    displayName = displayName || cleanDisplayName(profile?.displayName) || emailPrefix;
     username = username || profile?.username || emailPrefix;
   }
 

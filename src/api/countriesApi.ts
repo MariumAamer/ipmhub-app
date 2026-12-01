@@ -16,7 +16,7 @@ const flagFromCode = (code: string): string =>
 // Static fallback list — full list (matches the server's welcome-intro
 // countries), used whenever the restcountries request fails or comes back
 // incomplete, so the picker never shows a truncated list.
-const STATIC_COUNTRIES: Country[] = [
+export const STATIC_COUNTRIES: Country[] = [
   {name: 'Afghanistan', flag: flagFromCode('AF'), code: 'AF', dialCode: '+93'},
   {name: 'Albania', flag: flagFromCode('AL'), code: 'AL', dialCode: '+355'},
   {name: 'Algeria', flag: flagFromCode('DZ'), code: 'DZ', dialCode: '+213'},

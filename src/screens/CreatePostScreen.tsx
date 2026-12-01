@@ -27,6 +27,7 @@ import {getCachedCredentials} from '../api/credentialsCache';
 import Svg, {Path, Circle, G, Rect} from 'react-native-svg';
 import ScheduleModal from '../components/ScheduleModal';
 import {updateActivity, resolveFullName, stripHtml} from '../api/feedApi';
+import {cleanDisplayName} from '../utils/displayEmail';
 
 // xProfile lookup across EVERY profile group, by confirmed field ID first and
 // then by field name. The old code only looked inside group "1", so a job
@@ -577,7 +578,7 @@ const CreatePostScreen = ({navigation, route}: any) => {
   };
 
   const canPost = content.trim().length > 0;
-  const firstName = profile?.name?.split(' ')[0] || '';
+  const firstName = cleanDisplayName(profile?.name).split(' ')[0] || '';
   const placeholder = `Any PM insights or recent projects to share, ${firstName}...`;
 
   const jobTitle = getXProfileValue(profile, 1097, ['Job Title', 'Designation', 'Position']);
@@ -642,12 +643,12 @@ const CreatePostScreen = ({navigation, route}: any) => {
             ) : (
               <View style={s.userAvatarPlaceholder}>
                 <Text style={s.userAvatarInitial}>
-                  {(profile?.name || 'M').charAt(0).toUpperCase()}
+                  {(cleanDisplayName(profile?.name) || 'M').charAt(0).toUpperCase()}
                 </Text>
               </View>
             )}
             <View style={s.userInfo}>
-              <Text style={s.userName}>{profile?.name || 'IPM Member'}</Text>
+              <Text style={s.userName}>{cleanDisplayName(profile?.name) || 'IPM Member'}</Text>
               {subtitle ? (
                 <Text style={s.userTitle} numberOfLines={2}>{subtitle}</Text>
               ) : null}

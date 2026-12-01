@@ -14,6 +14,7 @@
 import React, {useState, useEffect} from 'react';
 import {View, Text, StyleSheet, StatusBar, Alert, TouchableOpacity, Platform} from 'react-native';
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
+import Svg, {Circle, Path} from 'react-native-svg';
 import AppHeader from '../components/AppHeader';
 import ProfileDrawer from '../components/ProfileDrawer';
 import {
@@ -46,6 +47,21 @@ const newEntry = (): ProjEntry => ({
   startMonth: '', startYear: '', endMonth: '', endYear: '',
   specialities: [], description: '',
 });
+
+// Info icon for the visibility notice (16×16, light-blue disc, white "i").
+const NoticeInfoIcon = () => (
+  <Svg width={16} height={16} viewBox="0 0 16 16" fill="none">
+    <Circle cx={8} cy={8} r={7.33333} fill="#46B0E3" />
+    <Path
+      d="M6.42219 7.20901C6.42219 6.84082 6.72066 6.54235 7.08885 6.54235H8.00004C8.36823 6.54235 8.66671 6.84082 8.66671 7.20901V10.3135H9.47062C9.83881 10.3135 10.1373 10.612 10.1373 10.9802C10.1373 11.3484 9.83881 11.6469 9.47062 11.6469H6.52946C6.16127 11.6469 5.86279 11.3484 5.86279 10.9802C5.86279 10.612 6.16127 10.3135 6.52946 10.3135H7.33337V7.87568H7.08885C6.72066 7.87568 6.42219 7.5772 6.42219 7.20901Z"
+      fillRule="evenodd" clipRule="evenodd" fill="#FFFFFF"
+    />
+    <Path
+      d="M8.82179 5.22584C8.82179 5.70761 8.43123 6.09816 7.94946 6.09816C7.46769 6.09816 7.07714 5.70761 7.07714 5.22584C7.07714 4.74407 7.46769 4.35352 7.94946 4.35352C8.43123 4.35352 8.82179 4.74407 8.82179 5.22584Z"
+      fill="#FFFFFF"
+    />
+  </Svg>
+);
 
 const EditProjects = ({navigation}: any) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -149,6 +165,14 @@ const EditProjects = ({navigation}: any) => {
           title="Projects"
           subtitle="Showcase projects you've worked on and your contributions."
         />
+
+        {/* Visibility notice */}
+        <View style={st.notice}>
+          <NoticeInfoIcon />
+          <Text style={st.noticeText}>
+            {'Projects you add appear on your profile and in the PMDirectory, visible to signed-in members.'}
+          </Text>
+        </View>
         <Divider />
 
         {entries.map((entry, idx) => (
@@ -262,6 +286,15 @@ const st = StyleSheet.create({
   tagsRow:     {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10},
   tag:         {backgroundColor: '#E8F1FF', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6},
   tagText:     {fontSize: 12, color: '#0C4D91', fontFamily:'Runda-Bold'},
+  notice: {
+    flexDirection: 'row', alignItems: 'flex-start', alignSelf: 'stretch',
+    gap: 12, padding: 16, borderRadius: 5,
+    borderWidth: 1, borderColor: '#46B0E3', backgroundColor: '#EEF7FC',
+  },
+  noticeText: {
+    flex: 1, color: '#192546',
+    fontFamily: 'Runda-Normal', fontSize: 12, fontWeight: '400', lineHeight: 16,
+  },
 });
 
 export default EditProjects;

@@ -55,9 +55,22 @@ const InfoIcon = () => (
   </Svg>
 );
 
+// Error variant (Figma "Something went wrong…" toast): same 16x16 red "!"
+// as InlineErrorBanner.
+const ErrorIcon = () => (
+  <Svg width={16} height={16} viewBox="0 0 16 16" fill="none">
+    <Circle cx={8.0013} cy={8.00008} r={7.33333} fill="#ED3241" />
+    <Path
+      d="M7.63098 4.04008C7.74717 3.98891 7.87276 3.96254 7.99972 3.96265C8.12659 3.96268 8.25207 3.98915 8.36814 4.04038C8.48422 4.09161 8.58834 4.16647 8.67387 4.26018C8.7594 4.3539 8.82445 4.46441 8.86489 4.58467C8.90533 4.70493 8.92025 4.8323 8.90872 4.95865L8.54472 8.96465C8.53057 9.09933 8.46705 9.224 8.36641 9.31462C8.26577 9.40524 8.13514 9.45539 7.99972 9.45539C7.86429 9.45539 7.73367 9.40524 7.63303 9.31462C7.53239 9.224 7.46887 9.09933 7.45472 8.96465L7.08972 4.95865C7.07818 4.83221 7.09313 4.70476 7.13363 4.58443C7.17412 4.4641 7.23927 4.35354 7.32491 4.25981C7.41054 4.16608 7.51479 4.09125 7.63098 4.04008Z"
+      fill="#FFFFFF"
+    />
+    <Circle cx={7.99976} cy={11.1652} r={0.8723} fill="#FFFFFF" />
+  </Svg>
+);
+
 interface SuccessToastProps {
-  /** 'success' (green check, default) or 'info' (blue "i"). */
-  variant?: 'success' | 'info';
+  /** 'success' (green check, default), 'info' (blue "i") or 'error' (red "!"). */
+  variant?: 'success' | 'info' | 'error';
   visible: boolean;
   message: string;
   onHide?: () => void;
@@ -106,9 +119,9 @@ const SuccessToast = ({
   const body = (
     <Animated.View style={[s.toast, {opacity}]}>
       <View style={s.icon}>
-        {variant === 'info' ? <InfoIcon /> : <CheckIcon />}
+        {variant === 'info' ? <InfoIcon /> : variant === 'error' ? <ErrorIcon /> : <CheckIcon />}
       </View>
-      <Text style={[s.text, variant === 'info' && s.textInfo]}>{message}</Text>
+      <Text style={[s.text, variant !== 'success' && s.textInfo]}>{message}</Text>
     </Animated.View>
   );
 
@@ -159,7 +172,7 @@ const s = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
   },
-  // Figma Body/Body M (info toast): Runda 400, 14/18, #FFF
+  // Figma Body/Body M (info + error toasts): Runda 400, 14/18, #FFF
   textInfo: {fontFamily: 'Runda-Normal', fontSize: 14, lineHeight: 18},
 });
 
