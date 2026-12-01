@@ -12,7 +12,7 @@ workflows:
         XCODE_SCHEME: "IPMMobileApp"
         XCODE_WORKSPACE: "ios/IPMMobileApp.xcworkspace"
       node: 22.14.0
-      xcode: latest
+      xcode: "27.1"
       cocoapods: default
     scripts:
       - name: Install npm dependencies
