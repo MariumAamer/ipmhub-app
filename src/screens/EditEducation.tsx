@@ -14,7 +14,8 @@ import {View, Text, StyleSheet, StatusBar, Alert, TouchableOpacity, Platform} fr
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import AppHeader from '../components/AppHeader';
 import ProfileDrawer from '../components/ProfileDrawer';
-import {BackBtn,PageHeader,Field,DateRow,Checkbox,ImageUpload,SaveBtn,AddMoreBtn,Divider,BASE,saveEditProfileEducation,pickImage} from '../components/editShared';
+import ConfirmPopup from '../components/ConfirmPopup';
+import {BackBtn,PageHeader,Field,DateRow,Checkbox,ImageUpload,SaveCancelRow,goBackWithToast,sh,TrashIcon,Divider,BASE,saveEditProfileEducation,pickImage} from '../components/editShared';
 import {apiRequest} from '../api/apiClient';
 import {getUserIdFromToken} from '../api/profileApi';
 
@@ -34,11 +35,18 @@ const newEntry = (): EduEntry => ({
   startMonth:'', startYear:'', endMonth:'', endYear:'', description:'',
 });
 
-const EditEducation = ({navigation}: any) => {
+const EditEducation = ({navigation, route}: any) => {
+  // Opened from ProjectProfile's "+" → start with a blank entry after the saved ones
+  const addNew: boolean = !!route?.params?.addNew;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [loading, setLoading]       = useState(false);
   const [userId, setUserId]         = useState<number|null>(null);
   const [entries, setEntries]       = useState<EduEntry[]>([newEntry()]);
+  // List-then-edit: this screen edits ONE entry (route param `index`), or adds
+  // one (`addNew`). The rest are kept as loaded and saved back unchanged.
+  const editIndex: number | undefined = typeof route?.params?.index === 'number' ? route.params.index : undefined;
+  const [editId, setEditId]         = useState<string | null>(null);
+  const [isNew, setIsNew]           = useState<boolean>(!!route?.params?.addNew);
 
   useEffect(() => { loadData(); }, []);
 
@@ -61,18 +69,22 @@ const EditEducation = ({navigation}: any) => {
         description: ed.description || '',
         logoUri: ed.institution_logo_url || undefined,
       }));
-      if (loaded.length > 0) setEntries(loaded);
+      const isNewNow = addNew && loaded.length < 5;
+      const list = isNewNow || !loaded.length ? [...loaded, newEntry()] : loaded;
+      setEntries(list);
+      setIsNew(isNewNow || !loaded.length);
+      setEditId((isNewNow || !loaded.length) ? list[list.length - 1].id : (list[editIndex ?? 0] || list[0]).id);
     } catch (e) { console.log('[EditEdu] load', e); }
   };
 
   const update = (id: string, key: keyof EduEntry, val: any) =>
     setEntries(prev => prev.map(e => e.id === id ? {...e, [key]: val} : e));
 
-  const handleSave = async () => {
+  const handleSave = async (list: EduEntry[] = entries, deleted = false) => {
     if (!userId) return;
     setLoading(true);
     try {
-      const payload = entries.slice(0, 5).map(entry => {
+      const payload = list.slice(0, 5).map(entry => {
         const e: any = {
           institution_name: entry.institution,
           degree: entry.degree,
@@ -94,12 +106,20 @@ const EditEducation = ({navigation}: any) => {
       });
 
       await saveEditProfileEducation(userId, payload);
-      Alert.alert('Success', 'Education saved!');
-      navigation?.goBack();
+      goBackWithToast(navigation, deleted ? 'Education deleted' : 'Your education has been saved');
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to save.');
     } finally { setLoading(false); }
   };
+
+  // Figma "Delete this education?" pop-up (DS Feedback/Confirm Pop-up).
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirmDelete = () => setConfirmOpen(true);
+  const doDelete = () => {
+    setConfirmOpen(false);
+    handleSave(entries.filter(e => e.id !== editId), true);
+  };
+  const shown = editId ? entries.filter(e => e.id === editId) : entries.slice(0, 1);
 
   return (
     <View style={st.container}>
@@ -113,10 +133,9 @@ const EditEducation = ({navigation}: any) => {
         keyboardOpeningTime={0}
         keyboardShouldPersistTaps="handled">
         <BackBtn onPress={() => navigation?.goBack()} />
-        <PageHeader title="Education" subtitle="Add your qualifications, certifications, and training history." />
-        <Divider />
+        <PageHeader title={isNew ? 'Add education' : 'Edit education'} />
 
-        {entries.map((entry, idx) => (
+        {shown.map((entry, idx) => (
           <View key={entry.id}>
             {idx > 0 && (
               <View style={st.entryHeader}>
@@ -150,15 +169,27 @@ const EditEducation = ({navigation}: any) => {
               <DateRow label="End Date" month={entry.endMonth} year={entry.endYear} onMonth={v => update(entry.id,'endMonth',v)} onYear={v => update(entry.id,'endYear',v)} />
             )}
             <Field label="Description" value={entry.description} onChangeText={v => update(entry.id,'description',v)} placeholder="Write a short description..." multiline />
-            {idx < entries.length - 1 && <Divider />}
+            {idx < shown.length - 1 && <Divider />}
           </View>
         ))}
 
-        {entries.length < 5 && <AddMoreBtn onPress={() => setEntries(p => [...p, newEntry()])} />}
-        <SaveBtn onPress={handleSave} loading={loading} />
+        {!isNew ? (
+          <TouchableOpacity style={sh.deleteRow} onPress={confirmDelete} activeOpacity={0.7}>
+            <TrashIcon />
+            <Text style={sh.deleteRowText}>{'Delete education'}</Text>
+          </TouchableOpacity>
+        ) : null}
+        <SaveCancelRow onSave={() => handleSave()} onCancel={() => navigation?.goBack()} loading={loading} />
         <View style={{height:40}} />
       </KeyboardAwareScrollView>
       <ProfileDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} navigation={navigation} />
+      <ConfirmPopup
+        visible={confirmOpen}
+        title="Delete this education?"
+        message="This can't be undone."
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={doDelete}
+      />
     </View>
   );
 };

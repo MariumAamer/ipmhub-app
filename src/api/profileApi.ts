@@ -206,6 +206,77 @@ export const uploadAvatar = async (
   }
 };
 
+// ─── Upload cover photo ───────────────────────────────────────────────────────
+// Confirmed by Junaid (2026-12-14): POST /buddyboss/v1/members/{id}/cover,
+// multipart, image in `file` + `action=bp_cover_image_upload`. Own cover only
+// (403 otherwise). Response {image, warning}; DELETE on the same URL removes it.
+// The server doesn't reliably enforce type/size, so the app checks first:
+// JPEG/PNG/GIF, max 5 MB, ideally 1950×450 or larger.
+export const COVER_MAX_BYTES = 5 * 1024 * 1024;
+const COVER_TYPES: Record<string, string> = {jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif'};
+
+export interface CoverAsset {uri: string; type: string; name: string}
+
+// Checks a picked image; returns {asset} or {error} (user-facing text).
+export const checkCoverAsset = (a: any): {asset?: CoverAsset; error?: string} => {
+  const uri: string = a?.uri || '';
+  if (!uri) return {error: 'Please choose an image.'};
+  const ext = String(a?.fileName || uri).split('?')[0].split('.').pop()?.toLowerCase() || '';
+  const type = String(a?.type || COVER_TYPES[ext] || '').toLowerCase();
+  if (!['image/jpeg', 'image/jpg', 'image/png', 'image/gif'].includes(type)) {
+    return {error: 'Please choose a JPEG, PNG or GIF image.'};
+  }
+  if (Number(a?.fileSize) > COVER_MAX_BYTES) {
+    return {error: 'This image is larger than 5 MB. Please choose a smaller one.'};
+  }
+  const extFor = type === 'image/png' ? 'png' : type === 'image/gif' ? 'gif' : 'jpg';
+  return {asset: {uri, type: type === 'image/jpg' ? 'image/jpeg' : type, name: `cover.${extFor}`}};
+};
+
+export const uploadCover = async (
+  image: string | CoverAsset,
+): Promise<string | null> => {
+  try {
+    const token = await getToken();
+    const userId = await getUserIdFromToken();
+    if (!token || !userId) return null;
+    const file: CoverAsset = typeof image === 'string'
+      ? {uri: image, type: 'image/jpeg', name: 'cover.jpg'}
+      : image;
+    const formData = new FormData();
+    formData.append('file', file as any);
+    formData.append('action', 'bp_cover_image_upload');
+    const response = await fetch(`${BASE}/buddyboss/v1/members/${userId}/cover`, {
+      method: 'POST',
+      headers: {Authorization: `Bearer ${token}`},
+      body: formData,
+    });
+    if (!response.ok) return null;
+    const result = await response.json().catch(() => ({}));
+    const r = Array.isArray(result) ? result[0] : result;
+    return r?.image || r?.url || r?.cover_url || file.uri;
+  } catch {
+    return null;
+  }
+};
+
+// ─── Remove cover photo ───────────────────────────────────────────────────────
+// DELETE on the same URL removes the member's cover (Junaid, 2026-12-14).
+export const deleteCover = async (): Promise<boolean> => {
+  try {
+    const token = await getToken();
+    const userId = await getUserIdFromToken();
+    if (!token || !userId) return false;
+    const response = await fetch(`${BASE}/buddyboss/v1/members/${userId}/cover`, {
+      method: 'DELETE',
+      headers: {Authorization: `Bearer ${token}`},
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+};
+
 // ─── Delete avatar ────────────────────────────────────────────────────────────
 // BuddyBoss REST: DELETE /buddyboss/v1/members/{user_id}/avatar resets the
 // member's photo back to the default. Uses the numeric id (not "me") since the

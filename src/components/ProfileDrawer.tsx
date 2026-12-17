@@ -26,6 +26,32 @@ const {width: SCREEN_WIDTH} = Dimensions.get('window');
 const DRAWER_WIDTH = SCREEN_WIDTH * 0.85;
 const BASE = 'https://hub.instituteprojectmanagement.com/wp-json';
 
+// ProjectProfile header data for the drawer (member-profile endpoint),
+// kept between opens like drawerCache.
+let drawerMp: {uid: number | null; data: any; at: number} = {uid: null, data: null, at: 0};
+
+// ── ProjectProfile header icons (same as MemberProfileScreen) ───────────────
+const PinIcon = () => (
+  <Svg width={9.7} height={12.5} viewBox="0 0 10 13" fill="none">
+    <Path fill="#192546" d="M8.40039 4.85059C8.40039 2.90964 6.79152 1.30089 4.85059 1.30078C2.90957 1.30078 1.30078 2.90957 1.30078 4.85059C1.30087 6.26474 2.22265 7.86296 3.26172 9.18652C3.76749 9.83077 4.27479 10.3777 4.65625 10.7637C4.72431 10.8325 4.79056 10.8941 4.84961 10.9521C4.90885 10.894 4.97563 10.8328 5.04395 10.7637C5.42544 10.3776 5.9336 9.83088 6.43945 9.18652C7.47848 7.86299 8.40031 6.26469 8.40039 4.85059ZM9.7002 4.85059C9.70011 6.73626 8.52274 8.63796 7.46191 9.98926C6.91776 10.6824 6.37476 11.2669 5.96875 11.6777C5.76555 11.8833 5.59572 12.0466 5.47559 12.1592C5.41548 12.2155 5.3672 12.2589 5.33398 12.2891C5.31752 12.304 5.30501 12.3161 5.2959 12.3242C5.29142 12.3282 5.28774 12.3317 5.28516 12.334C5.28386 12.3351 5.28204 12.3362 5.28125 12.3369L5.28027 12.3379C5.0655 12.5271 4.75685 12.5509 4.51855 12.4092L4.4209 12.3379L4.41602 12.334C4.41342 12.3317 4.40983 12.3283 4.40527 12.3242C4.39615 12.3161 4.38281 12.3041 4.36621 12.2891C4.33302 12.2589 4.28548 12.2153 4.22559 12.1592C4.1054 12.0466 3.93483 11.8835 3.73145 11.6777C3.32546 11.2669 2.78334 10.6823 2.23926 9.98926C1.17841 8.63795 8.1196e-05 6.73632 0 4.85059C0 2.1916 2.1916 0 4.85059 0C7.50948 0.000107385 9.7002 2.19166 9.7002 4.85059Z" />
+    <Path fill="#192546" d="M5.70001 4.85351C5.70001 4.38407 5.31984 4.0039 4.8504 4.0039C4.38096 4.0039 4.00079 4.38407 4.00079 4.85351C4.00079 5.32296 4.38096 5.70312 4.8504 5.70312C5.31985 5.70312 5.70001 5.32296 5.70001 4.85351ZM7.00079 4.85351C7.00079 6.04093 6.03782 7.0039 4.8504 7.0039C3.66299 7.0039 2.70001 6.04093 2.70001 4.85351C2.70001 3.66611 3.66298 2.70312 4.8504 2.70312C6.03782 2.70312 7.00079 3.66611 7.00079 4.85351Z" />
+  </Svg>
+);
+const EditProfileIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path fill="#0C4D91" d="M5.56797 7.33209H4.61997V6.39609L9.20397 1.82409C9.25197 1.77609 9.31197 1.75209 9.38397 1.75209C9.44797 1.75209 9.50397 1.77609 9.55197 1.82409L10.14 2.41209C10.188 2.46009 10.212 2.52009 10.212 2.59209C10.212 2.65609 10.188 2.71209 10.14 2.76009L5.56797 7.33209ZM3.87597 6.08409V7.58409C3.87597 7.72009 3.92797 7.84009 4.03197 7.94409C4.12797 8.04009 4.24397 8.08809 4.37997 8.08809H5.87997L10.668 3.28809C10.868 3.09609 10.968 2.86409 10.968 2.59209C10.968 2.31209 10.868 2.07609 10.668 1.88409L10.08 1.29609C9.88797 1.09609 9.65597 0.996094 9.38397 0.996094C9.10397 0.996094 8.86397 1.09609 8.66397 1.29609L3.87597 6.08409ZM2.87997 2.96409H5.37597C5.47997 2.96409 5.56797 2.92809 5.63997 2.85609C5.71197 2.77609 5.74797 2.68409 5.74797 2.58009C5.74797 2.47609 5.71197 2.38809 5.63997 2.31609C5.56797 2.24409 5.47997 2.20809 5.37597 2.20809H2.87997C2.53597 2.20809 2.21997 2.29209 1.93197 2.46009C1.64397 2.62809 1.41597 2.85609 1.24797 3.14409C1.07997 3.43209 0.995972 3.74409 0.995972 4.08009V9.08409C0.995972 9.42009 1.07997 9.73209 1.24797 10.0201C1.41597 10.3081 1.64397 10.5361 1.93197 10.7041C2.21997 10.8721 2.53597 10.9561 2.87997 10.9561H7.87197C8.21597 10.9561 8.53197 10.8721 8.81997 10.7041C9.10797 10.5361 9.33597 10.3081 9.50397 10.0201C9.67197 9.73209 9.75597 9.42009 9.75597 9.08409V6.58809C9.75597 6.48409 9.71997 6.39609 9.64797 6.32409C9.56797 6.25209 9.47597 6.21609 9.37197 6.21609C9.26797 6.21609 9.17997 6.25209 9.10797 6.32409C9.03597 6.39609 8.99997 6.48409 8.99997 6.58809V9.08409C8.99997 9.39609 8.89197 9.66409 8.67597 9.88809C8.45197 10.1041 8.18397 10.2121 7.87197 10.2121H2.87997C2.56797 10.2121 2.30397 10.1041 2.08797 9.88809C1.86397 9.66409 1.75197 9.39609 1.75197 9.08409V4.08009C1.75197 3.77609 1.86397 3.51609 2.08797 3.30009C2.30397 3.07609 2.56797 2.96409 2.87997 2.96409Z" />
+  </Svg>
+);
+const PlusIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path d="M6 1.5V10.5M1.5 6H10.5" stroke="#FFF" strokeWidth={1.3} strokeLinecap="round" />
+  </Svg>
+);
+const kFormat = (n: number): string => (n >= 1000000 ? `${Math.floor(n / 1000000)}M+` : n >= 1000 ? `${Math.floor(n / 1000)}K+` : String(n));
+const decodeHtml = (t: string): string =>
+  (t || '').replace(/&amp;/g, '&').replace(/&#038;/g, '&').replace(/&#039;|&apos;|&#8217;/g, '’').replace(/&quot;/g, '"')
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)));
+
 // ─── Hermes-safe base64 decode ────────────────────────────────────────────────
 const b64decode = (str: string): string => {
   const chars =
@@ -290,8 +316,8 @@ const IOS_HIDDEN_MENU_KEYS = ['Store'];
 // Not in this release (both platforms): Gold/Silver membership, PM Directory
 // and Members. Their screens are kept out of the build — remove a key here
 // and re-enable its route in AppNavigator to bring it back.
-const RELEASE_HIDDEN_MENU_KEYS = ['Membership', 'PMDirectory', 'Members'];
-const SHOW_UPGRADE = false;
+const RELEASE_HIDDEN_MENU_KEYS: string[] = [];
+const SHOW_UPGRADE = true;
 const VISIBLE_MENU_ITEMS = MENU_ITEMS.filter(
   item =>
     !RELEASE_HIDDEN_MENU_KEYS.includes(item.key) &&
@@ -366,6 +392,31 @@ const ProfileDrawer = ({visible, onClose, navigation}: ProfileDrawerProps) => {
     await Promise.allSettled([loadEmail(), loadActiveMembers()]);
     drawerCache.at = Date.now();
   };
+
+  // ── ProjectProfile header data (member-profile) ─────────────────────────────
+  const [mp, setMp] = useState<any>(drawerMp.data);
+  useEffect(() => {
+    const uid = profile?.id;
+    if (!visible || !uid) return;
+    if (drawerMp.uid === uid && drawerMp.data && Date.now() - drawerMp.at < DRAWER_TTL_MS) {
+      setMp(drawerMp.data);
+      return;
+    }
+    let alive = true;
+    (async () => {
+      try {
+        const token = await getSavedToken();
+        const res = await fetch(`${BASE}/custom/v1/member-profile/${uid}`, {
+          headers: token ? {Authorization: `Bearer ${token}`} : {},
+        });
+        if (!res.ok) return;
+        const d = await res.json();
+        drawerMp = {uid, data: d, at: Date.now()};
+        if (alive) setMp(d);
+      } catch {}
+    })();
+    return () => { alive = false; };
+  }, [visible, profile?.id]);
 
   // ── Current user BuddyBoss profile ───────────────────────────────────────
   const loadProfile = async () => {
@@ -521,6 +572,25 @@ const ProfileDrawer = ({visible, onClose, navigation}: ProfileDrawerProps) => {
   const following    = profile?.following ?? 0;
   const followers    = profile?.followers ?? 0;
   const jobTitle     = getXProfileById(profile, 1097) || getXProfileByName(profile, 'Job Title');
+  // ProjectProfile header values
+  const basic        = mp?.basic || {};
+  const headline     = decodeHtml(basic.headline || '') || jobTitle;
+  const country      = decodeHtml(basic.country || getXProfileByName(profile, 'Country') || '');
+  const city         = getXProfileByName(profile, 'City') || '';
+  const locationStr  = [city, country].filter(Boolean).join(', ');
+  const flagEmoji    = basic.country_flag
+    ? String.fromCodePoint(...[...String(basic.country_flag).toUpperCase()].map((c: string) => 127397 + c.charCodeAt(0)))
+    : '';
+  const isMentor     = !!profile?.member_types?.includes?.('mentor');
+  const coverUrl     = profile?.cover_url || '';
+  const connList: any[] = mp?.connections?.followers || [];
+  const connCount: number = mp?.connections?.followers_count ?? connList.length ?? followers;
+  const connNames    = connList.slice(0, 2).map((m: any) => decodeHtml(m?.name || '')).filter(Boolean);
+  const connOthers   = Math.max(0, connCount - connNames.length);
+  const connLine     = connNames.length ? `${connNames.join(', ')}${connOthers > 0 ? ` and ${connOthers} other${connOthers === 1 ? '' : 's'} you know` : ''}` : '';
+  const pduTotal     = mp?.sidebar?.pdus?.total;
+  const badgeCount   = mp?.sidebar?.badges?.count;
+  const openMyProfile = () => { onClose(); setTimeout(() => navigation?.navigate('MemberProfile', {userId: profile?.id}), 300); };
   const unlockPoints = badgeProgress?.unlock_points ?? 0;
   const progressPct  = badgeProgress?.percentage ?? 0;
 
@@ -552,96 +622,87 @@ const ProfileDrawer = ({visible, onClose, navigation}: ProfileDrawerProps) => {
 
         <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
 
-          {/* ── Cover + avatar ── */}
-          <View style={styles.coverWrap}>
-            <LinearGradient
-              colors={['#1A3A6B', '#0C4D91', '#2563EB']}
-              start={{x: 0, y: 0}}
-              end={{x: 1, y: 1}}
-              style={styles.coverPhoto}
-            />
-            <View style={styles.avatarWrap}>
+          {/* ── ProjectProfile header: cover, photo, name, connections, badges, buttons ── */}
+          <View style={styles.ppCover}>
+            {coverUrl
+              ? <Image source={{uri: coverUrl}} style={styles.ppCoverImg} resizeMode="cover" />
+              : <LinearGradient colors={['#1A3A6B', '#0C4D91', '#2563EB']} start={{x: 0, y: 0}} end={{x: 1, y: 1}} style={styles.ppCoverImg} />}
+          </View>
+          <View style={styles.ppBlock}>
+            <TouchableOpacity style={styles.ppAvatarWrap} activeOpacity={0.85} onPress={openMyProfile}>
               {loading ? (
-                <View style={styles.avatarPlaceholder}>
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                </View>
+                <View style={[styles.ppAvatar, styles.ppAvatarEmpty]}><ActivityIndicator color="#0C4D91" size="small" /></View>
               ) : avatar ? (
-                <Image source={{uri: avatar}} style={styles.avatar} />
+                <Image source={{uri: avatar}} style={styles.ppAvatar} />
               ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Text style={styles.avatarInitial}>
-                    {fullName.charAt(0).toUpperCase()}
-                  </Text>
+                <View style={[styles.ppAvatar, styles.ppAvatarEmpty]}>
+                  <Text style={styles.avatarInitial}>{fullName.charAt(0).toUpperCase()}</Text>
                 </View>
               )}
+            </TouchableOpacity>
+
+            <View style={styles.ppNameBlock}>
+              <View style={styles.ppNameRow}>
+                <Text style={styles.ppName}>{fullName}</Text>
+                {flagEmoji ? <Text style={styles.ppFlag}>{flagEmoji}</Text> : null}
+                {isMentor ? (
+                  <LinearGradient colors={['#084D92', '#C157DE']} start={{x: 0, y: 0}} end={{x: 1, y: 0}} style={styles.ppMentorTag}>
+                    <Text style={styles.ppMentorText}>{'Active Mentor'}</Text>
+                  </LinearGradient>
+                ) : null}
+              </View>
+              {needsName ? (
+                <TouchableOpacity onPress={() => handleNavItem('EditProfileDetails')} hitSlop={{top: 6, bottom: 6, left: 10, right: 10}}>
+                  <Text style={styles.addNameLink}>Add your name</Text>
+                </TouchableOpacity>
+              ) : null}
+              {headline ? <Text style={styles.ppHeadline}>{headline}</Text> : null}
+              <View style={styles.ppLocationRow}>
+                {locationStr ? <PinIcon /> : null}
+                {locationStr ? <Text style={styles.ppLocation}>{locationStr}</Text> : null}
+                {locationStr ? <Text style={styles.ppLocation}>{'·'}</Text> : null}
+                <TouchableOpacity onPress={openMyProfile} hitSlop={{top: 8, bottom: 8, left: 4, right: 4}}>
+                  <Text style={styles.ppGetInTouch}>{'Get in touch'}</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
 
-          {/* ── Top frame: name → view badge button, gap 14 between children ── */}
-          <View style={styles.topFrame}>
-
-            <Text style={styles.profileName}>{fullName}</Text>
-            {needsName ? (
-              <TouchableOpacity onPress={() => handleNavItem('EditProfileDetails')} hitSlop={{top: 6, bottom: 6, left: 10, right: 10}}>
-                <Text style={styles.addNameLink}>Add your name</Text>
+            {connCount > 0 ? (
+              <TouchableOpacity
+                style={styles.ppConnRow}
+                activeOpacity={0.7}
+                onPress={() => { onClose(); setTimeout(() => navigation?.navigate('MemberConnections', {userId: profile?.id, isOwn: true}), 300); }}>
+                {connList.length ? (
+                  <View style={{flexDirection: 'row'}}>
+                    {connList.slice(0, 3).map((m: any, i: number) => (
+                      m?.avatar_url
+                        ? <Image key={m?.user_id ?? i} source={{uri: m.avatar_url}} style={[styles.ppConnAvatar, i > 0 && {marginLeft: -8}]} />
+                        : <View key={m?.user_id ?? i} style={[styles.ppConnAvatar, i > 0 && {marginLeft: -8}]} />
+                    ))}
+                  </View>
+                ) : null}
+                <View style={{flex: 1}}>
+                  <Text style={styles.ppConnCount}>{`${kFormat(connCount)} connection${connCount === 1 ? '' : 's'}`}</Text>
+                  {connLine ? <Text style={styles.ppConnNames} numberOfLines={1}>{connLine}</Text> : null}
+                </View>
               </TouchableOpacity>
             ) : null}
 
-            {/* Tight gap between name and job title */}
-            {jobTitle ? (
-              <Text style={[styles.profileTitle, {marginTop: 4}]}>{jobTitle}</Text>
-            ) : null}
+            <TouchableOpacity onPress={() => handleNavItem('Badges')} style={{alignSelf: 'flex-start'}}>
+              <Text style={styles.ppBadges}>
+                {badgeCount === 0 ? 'Earn My Badge' : 'My Badges'}
+                {typeof pduTotal === 'number' ? ` · ${pduTotal} PDUs` : ''}
+              </Text>
+            </TouchableOpacity>
 
-            {/* Following / Followers / Posts / Saved */}
-            <View style={[styles.statsRow, {marginTop: 14}]}>
-              {[
-                {label: 'Following', value: following},
-                {label: 'Followers', value: followers},
-                {label: 'Posts',     value: profile?.post_count ?? 0},
-                {label: 'Saved',     value: 0},
-              ].map((s, i, arr) => (
-                <React.Fragment key={s.label}>
-                  <View style={styles.statItem}>
-                    <Text style={styles.statValue}>{String(s.value)}</Text>
-                    <Text style={styles.statLabel}>{s.label}</Text>
-                  </View>
-                  {i < arr.length - 1 && <View style={styles.statDivider} />}
-                </React.Fragment>
-              ))}
-            </View>
-
-            {/* Badge frame: padding 0 16, column, flex-start, gap 24 */}
-            <View style={[styles.badgeFrame, {marginTop: 14}]}>
-
-              {/* Badge icon + points row: center, gap 11 */}
-              <View style={styles.badgeRow}>
-                <BadgeSectionIcon />
-                <Text style={styles.badgeText}>
-                  {loading
-                    ? '... points to unlock your badge'
-                    : `+${unlockPoints} points to unlock your badge`}
-                </Text>
-              </View>
-
-              {/* Progress track */}
-              <View style={styles.progressTrack}>
-                <View style={[styles.progressFill, {width: `${progressPct}%`}]} />
-              </View>
-
-              {/* View My Badge — h:40, borderRadius:5, gradient #084D92→#E257E4 */}
-              <TouchableOpacity
-                style={styles.badgeBtnWrap}
-                onPress={() => handleNavItem('Badges')}
-                activeOpacity={0.85}>
-                <LinearGradient
-                  colors={['#084D92', '#E257E4']}
-                  locations={[0.2965, 1]}
-                  start={{x: 0, y: 0}}
-                  end={{x: 1, y: 0}}
-                  style={styles.badgeBtn}>
-                  <Text style={styles.badgeBtnText}>{'View My Badge'}</Text>
-                  <Text style={styles.badgeBtnArrow}>{' ›'}</Text>
-                </LinearGradient>
+            <View style={styles.ppBtnRow}>
+              <TouchableOpacity style={styles.ppEditBtn} onPress={() => handleNavItem('EditProfile')} activeOpacity={0.85}>
+                <EditProfileIcon />
+                <Text style={styles.ppEditText} numberOfLines={1}>{'Edit Profile'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.ppAddBtn} onPress={() => handleNavItem('EditProjects')} activeOpacity={0.85}>
+                <PlusIcon />
+                <Text style={styles.ppAddText} numberOfLines={1}>{'Add project'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -759,6 +820,36 @@ const ProfileDrawer = ({visible, onClose, navigation}: ProfileDrawerProps) => {
 };
 
 const styles = StyleSheet.create({
+  // ── ProjectProfile header (matches MemberProfileScreen's top half) ──
+  ppCover:       {height: 100, overflow: 'hidden'},
+  ppCoverImg:    {width: '100%', height: '100%'},
+  // padding 48/16/16, gap 12; the 96px photo sits 48px into this block
+  ppBlock:       {position: 'relative', paddingTop: 48, paddingHorizontal: 16, paddingBottom: 16, gap: 12, alignSelf: 'stretch', backgroundColor: '#FFF'},
+  ppAvatarWrap:  {position: 'absolute', top: -48, left: 16},
+  ppAvatar:      {width: 96, height: 96, borderRadius: 48, borderWidth: 3, borderColor: '#FFF', backgroundColor: '#E6EEF7'},
+  ppAvatarEmpty: {alignItems: 'center', justifyContent: 'center', backgroundColor: '#1A3A6B'},
+  ppNameBlock:   {gap: 4, alignSelf: 'stretch'},
+  ppNameRow:     {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8},
+  // Heading/H1 (20 in the narrower drawer)
+  ppName:        {fontFamily: 'Runda-Bold', fontSize: 20, fontWeight: '700', letterSpacing: 0.2, color: '#192546'},
+  ppFlag:        {fontSize: 16, lineHeight: 21},
+  ppMentorTag:   {paddingVertical: 3, paddingHorizontal: 8, borderRadius: 32},
+  ppMentorText:  {fontFamily: 'Runda-Medium', fontSize: 10, fontWeight: '500', lineHeight: 14, color: '#FFF'},
+  ppHeadline:    {fontFamily: 'Runda-Normal', fontSize: 14, lineHeight: 18, color: '#192546'},
+  ppLocationRow: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4},
+  ppLocation:    {fontFamily: 'Runda-Normal', fontSize: 12, lineHeight: 16, color: '#7C86A1'},
+  ppGetInTouch:  {fontFamily: 'Runda-Medium', fontSize: 12, fontWeight: '500', color: '#46B0E3'},
+  ppConnRow:     {flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch'},
+  ppConnAvatar:  {width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: '#FFF', backgroundColor: 'lightgray'},
+  ppConnCount:   {fontFamily: 'Runda-Medium', fontSize: 12, fontWeight: '500', color: '#0C4D91'},
+  ppConnNames:   {fontFamily: 'Runda-Normal', fontSize: 12, lineHeight: 16, color: '#7C86A1'},
+  ppBadges:      {fontFamily: 'Runda-Medium', fontSize: 14, fontWeight: '500', color: '#46B0E3'},
+  ppBtnRow:      {flexDirection: 'row', gap: 8, alignSelf: 'stretch', paddingTop: 4},
+  ppEditBtn:     {flex: 1, height: 40, paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderRadius: 50, borderWidth: 1, borderColor: '#0C4D91', backgroundColor: '#FFF'},
+  ppEditText:    {fontFamily: 'Runda-Medium', fontSize: 12, fontWeight: '500', color: '#0C4D91'},
+  ppAddBtn:      {flex: 1, height: 40, paddingHorizontal: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, borderRadius: 50, backgroundColor: '#0C4D91'},
+  ppAddText:     {fontFamily: 'Runda-Medium', fontSize: 12, fontWeight: '500', color: '#FFF'},
+
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.5)',

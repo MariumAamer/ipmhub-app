@@ -25,7 +25,7 @@ import {ScrollView, View, Text, StyleSheet, StatusBar, Alert, TouchableOpacity} 
 import Svg, {Path} from 'react-native-svg';
 import AppHeader from '../components/AppHeader';
 import ProfileDrawer from '../components/ProfileDrawer';
-import {BackBtn, PageHeader, SaveBtn, sh, BASE, ALL_SPECIALITIES, TagCloseIcon, saveEditProfileSpecialities} from '../components/editShared';
+import {BackBtn, PageHeader, SaveCancelRow, goBackWithToast, sh, BASE, ALL_SPECIALITIES, TagCloseIcon, saveEditProfileSpecialities} from '../components/editShared';
 import {apiRequest} from '../api/apiClient';
 import {getUserIdFromToken} from '../api/profileApi';
 
@@ -90,8 +90,7 @@ const EditSpecialities = ({navigation}: any) => {
       // never did. This endpoint is the one powering web's own save, so
       // it should close that gap for good.
       await saveEditProfileSpecialities(userId, selected);
-      Alert.alert('Success', 'Specialities saved!');
-      navigation?.goBack();
+      goBackWithToast(navigation, 'Your specialities have been saved');
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to save.');
     } finally { setLoading(false); }
@@ -110,7 +109,7 @@ const EditSpecialities = ({navigation}: any) => {
         showsVerticalScrollIndicator={false}>
         <BackBtn onPress={() => navigation?.goBack()} />
         <PageHeader
-          title="Specialities"
+          title="Edit specialities"
           subtitle="Choose your five main areas of specialisation."
         />
         {/* No divider above the search bar per Marium's spec */}
@@ -155,7 +154,7 @@ const EditSpecialities = ({navigation}: any) => {
           </View>
         </View>
 
-        <SaveBtn onPress={handleSave} loading={loading} />
+        <SaveCancelRow onSave={handleSave} onCancel={() => navigation?.goBack()} loading={loading} />
         <View style={{height: 40}} />
       </ScrollView>
 

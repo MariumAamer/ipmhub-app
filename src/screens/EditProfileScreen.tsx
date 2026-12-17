@@ -4,6 +4,8 @@ import Svg, {Path, Mask, G, Rect} from 'react-native-svg';
 import AppHeader from '../components/AppHeader';
 import ProfileDrawer from '../components/ProfileDrawer';
 import BackButton from '../components/BackButton';
+import SuccessToast from '../components/SuccessToast';
+import {useSavedToast} from '../components/editShared';
 
 // ─── Exact SVG icons from Figma ───────────────────────────────────────────────
 const ProfileIcon = () => (
@@ -63,14 +65,15 @@ const SectionRow = ({icon, label, onPress}: any) => (
 );
 
 // ─── Edit Profile Screen ──────────────────────────────────────────────────────
-const EditProfileScreen = ({navigation}: any) => {
+const EditProfileScreen = ({navigation, route}: any) => {
+  const [savedToast, clearSavedToast] = useSavedToast(route);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const sections = [
     {label: 'Profile',      icon: <ProfileIcon />,      screen: 'EditProfileDetails'},
-    {label: 'Experience',   icon: <ExperienceIcon />,   screen: 'EditExperience'},
-    {label: 'Education',    icon: <EducationIcon />,    screen: 'EditEducation'},
-    {label: 'Projects',     icon: <ProjectsIcon />,     screen: 'EditProjects'},
-    {label: 'Credential',   icon: <CredentialIcon />,   screen: 'EditCredential'},
+    {label: 'Work Experience', icon: <ExperienceIcon />, screen: 'EditExperienceList'},
+    {label: 'Education',    icon: <EducationIcon />,    screen: 'EditEducationList'},
+    {label: 'Projects',     icon: <ProjectsIcon />,     screen: 'EditProjectsList'},
+    {label: 'Credential',   icon: <CredentialIcon />,   screen: 'EditCredentialList'},
     {label: 'Specialities', icon: <SpecialitiesIcon />, screen: 'EditSpecialities'},
   ];
 
@@ -87,7 +90,7 @@ const EditProfileScreen = ({navigation}: any) => {
           {/* Title block */}
           <Text style={styles.pageTitle}>{'Edit Profile'}</Text>
           <Text style={styles.pageSubtitle}>
-            {'Keep your professional profile up to date with your latest experience, credentials, and achievements.'}
+            {'Update the details members see on your ProjectProfile. Fields marked * are required.'}
           </Text>
         </View>
 
@@ -108,6 +111,7 @@ const EditProfileScreen = ({navigation}: any) => {
       </ScrollView>
 
       <ProfileDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} navigation={navigation} />
+      <SuccessToast visible={!!savedToast} message={savedToast || ''} onHide={clearSavedToast} />
     </View>
   );
 };

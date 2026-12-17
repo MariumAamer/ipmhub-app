@@ -231,13 +231,13 @@ export const getSupportCategories = async (): Promise<SupportCategory[]> => {
 // ─── Search — full FAQs (content included), not just stubs ─────────────────
 export const searchSupportHub = async (
   query: string,
-): Promise<{search: string; faqs: Faq[]; total: number}> => {
+): Promise<{search: string; faqs: Faq[]; total: number; failed?: boolean}> => {
   const q = query.trim();
   if (!q) return {search: '', faqs: [], total: 0};
   try {
     const headers = await authHeaders();
     const res = await fetch(`${SEARCH_ENDPOINT}?sf=${encodeURIComponent(q)}`, {headers});
-    if (!res.ok) return {search: q, faqs: [], total: 0};
+    if (!res.ok) return {search: q, faqs: [], total: 0, failed: true};
     const data = await res.json();
     const faqs: Faq[] = Array.isArray(data.faqs) ? data.faqs.map(mapFaq) : [];
     // Merge in any content we already have cached from a visited category,
@@ -248,7 +248,8 @@ export const searchSupportHub = async (
     });
     return {search: data.search ?? q, faqs: merged, total: data.total ?? merged.length};
   } catch {
-    return {search: q, faqs: [], total: 0};
+    // failed: network/server error — lets the screen show Retry instead of "No results".
+    return {search: q, faqs: [], total: 0, failed: true};
   }
 };
 

@@ -19,7 +19,7 @@
  *            3=Experiences, 4=Contact Information, 5=Education, 6=Projects, 7=Specialities(?)
  */
 
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef} from 'react';
 import {
   View,
   Text,
@@ -32,6 +32,8 @@ import {
   Linking,
   Alert,
   Platform,
+  Animated,
+  Share,
 } from 'react-native';
 import Svg, {Path, Rect, Mask, G, Circle, Defs, LinearGradient as SvgLinearGradient, Stop} from 'react-native-svg';
 import MaskedView from '@react-native-masked-view/masked-view';
@@ -43,11 +45,17 @@ import AppHeader from '../components/AppHeader';
 import ProfileDrawer from '../components/ProfileDrawer';
 import BackButton from '../components/BackButton';
 import SuccessToast from '../components/SuccessToast';
+import ShareProfileSheet from '../components/ShareProfileSheet';
 import ReportModal from '../components/ReportModal';
 import {submitReport} from '../api/reportApi';
+import {getPMDirectory} from '../api/pmDirectoryApi';
+import {getMentors} from '../api/mentorsApi';
+import {useSavedToast} from '../components/editShared';
 import {useMemberBlock} from '../hooks/useMemberBlock';
 import {
   MemberMoreOptionsSheet,
+  OwnerMoreOptionsSheet,
+  GetInTouchSheet,
   BlockMemberSheet,
   BlockedMemberPanel,
   UnblockMemberSheet,
@@ -113,6 +121,120 @@ const LocationPinIcon = () => (
     <Path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" fill="#888" />
   </Svg>
 );
+
+// ProjectProfile · Edit Profile button icon (Figma, 12x12, #0C4D91)
+const EditProfileIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path d="M5.56797 7.33209H4.61997V6.39609L9.20397 1.82409C9.25197 1.77609 9.31197 1.75209 9.38397 1.75209C9.44797 1.75209 9.50397 1.77609 9.55197 1.82409L10.14 2.41209C10.188 2.46009 10.212 2.52009 10.212 2.59209C10.212 2.65609 10.188 2.71209 10.14 2.76009L5.56797 7.33209ZM3.87597 6.08409V7.58409C3.87597 7.72009 3.92797 7.84009 4.03197 7.94409C4.12797 8.04009 4.24397 8.08809 4.37997 8.08809H5.87997L10.668 3.28809C10.868 3.09609 10.968 2.86409 10.968 2.59209C10.968 2.31209 10.868 2.07609 10.668 1.88409L10.08 1.29609C9.88797 1.09609 9.65597 0.996094 9.38397 0.996094C9.10397 0.996094 8.86397 1.09609 8.66397 1.29609L3.87597 6.08409ZM2.87997 2.96409H5.37597C5.47997 2.96409 5.56797 2.92809 5.63997 2.85609C5.71197 2.77609 5.74797 2.68409 5.74797 2.58009C5.74797 2.47609 5.71197 2.38809 5.63997 2.31609C5.56797 2.24409 5.47997 2.20809 5.37597 2.20809H2.87997C2.53597 2.20809 2.21997 2.29209 1.93197 2.46009C1.64397 2.62809 1.41597 2.85609 1.24797 3.14409C1.07997 3.43209 0.995972 3.74409 0.995972 4.08009V9.08409C0.995972 9.42009 1.07997 9.73209 1.24797 10.0201C1.41597 10.3081 1.64397 10.5361 1.93197 10.7041C2.21997 10.8721 2.53597 10.9561 2.87997 10.9561H7.87197C8.21597 10.9561 8.53197 10.8721 8.81997 10.7041C9.10797 10.5361 9.33597 10.3081 9.50397 10.0201C9.67197 9.73209 9.75597 9.42009 9.75597 9.08409V6.58809C9.75597 6.48409 9.71997 6.39609 9.64797 6.32409C9.56797 6.25209 9.47597 6.21609 9.37197 6.21609C9.26797 6.21609 9.17997 6.25209 9.10797 6.32409C9.03597 6.39609 8.99997 6.48409 8.99997 6.58809V9.08409C8.99997 9.39609 8.89197 9.66409 8.67597 9.88809C8.45197 10.1041 8.18397 10.2121 7.87197 10.2121H2.87997C2.56797 10.2121 2.30397 10.1041 2.08797 9.88809C1.86397 9.66409 1.75197 9.39609 1.75197 9.08409V4.08009C1.75197 3.77609 1.86397 3.51609 2.08797 3.30009C2.30397 3.07609 2.56797 2.96409 2.87997 2.96409Z" fill="#0C4D91" />
+  </Svg>
+);
+
+// ProjectProfile · "+" on the filled Add project button
+const PlusIcon = ({color = '#FFF'}: {color?: string}) => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path d="M6 1.5V10.5M1.5 6H10.5" stroke={color} strokeWidth={1.3} strokeLinecap="round" />
+  </Svg>
+);
+
+// ProjectProfile · location pin (Figma 9.7 x 12.5, Navy)
+const HeaderPinIcon = () => (
+  <Svg width={9.7} height={12.5} viewBox="0 0 10 13" fill="none">
+    <Path fill="#192546" d="M8.40039 4.85059C8.40039 2.90964 6.79152 1.30089 4.85059 1.30078C2.90957 1.30078 1.30078 2.90957 1.30078 4.85059C1.30087 6.26474 2.22265 7.86296 3.26172 9.18652C3.76749 9.83077 4.27479 10.3777 4.65625 10.7637C4.72431 10.8325 4.79056 10.8941 4.84961 10.9521C4.90885 10.894 4.97563 10.8328 5.04395 10.7637C5.42544 10.3776 5.9336 9.83088 6.43945 9.18652C7.47848 7.86299 8.40031 6.26469 8.40039 4.85059ZM9.7002 4.85059C9.70011 6.73626 8.52274 8.63796 7.46191 9.98926C6.91776 10.6824 6.37476 11.2669 5.96875 11.6777C5.76555 11.8833 5.59572 12.0466 5.47559 12.1592C5.41548 12.2155 5.3672 12.2589 5.33398 12.2891C5.31752 12.304 5.30501 12.3161 5.2959 12.3242C5.29142 12.3282 5.28774 12.3317 5.28516 12.334C5.28386 12.3351 5.28204 12.3362 5.28125 12.3369L5.28027 12.3379C5.0655 12.5271 4.75685 12.5509 4.51855 12.4092L4.4209 12.3379L4.41602 12.334C4.41342 12.3317 4.40983 12.3283 4.40527 12.3242C4.39615 12.3161 4.38281 12.3041 4.36621 12.2891C4.33302 12.2589 4.28548 12.2153 4.22559 12.1592C4.1054 12.0466 3.93483 11.8835 3.73145 11.6777C3.32546 11.2669 2.78334 10.6823 2.23926 9.98926C1.17841 8.63795 8.1196e-05 6.73632 0 4.85059C0 2.1916 2.1916 0 4.85059 0C7.50948 0.000107385 9.7002 2.19166 9.7002 4.85059Z" />
+    <Path fill="#192546" d="M5.70001 4.85351C5.70001 4.38407 5.31984 4.0039 4.8504 4.0039C4.38096 4.0039 4.00079 4.38407 4.00079 4.85351C4.00079 5.32296 4.38096 5.70312 4.8504 5.70312C5.31985 5.70312 5.70001 5.32296 5.70001 4.85351ZM7.00079 4.85351C7.00079 6.04093 6.03782 7.0039 4.8504 7.0039C3.66299 7.0039 2.70001 6.04093 2.70001 4.85351C2.70001 3.66611 3.66298 2.70312 4.8504 2.70312C6.03782 2.70312 7.00079 3.66611 7.00079 4.85351Z" />
+  </Svg>
+);
+
+// Membership tier badge after the name (Figma 16px hexagon + tick).
+// Silver and Gold tier badges — both exact Figma SVGs.
+const TIER_GRADIENTS: Record<'silver' | 'gold', [string, string, string]> = {
+  silver: ['#DDE1E6', '#99A2AD', '#7E8894'],
+  gold:   ['#EFC864', '#BF8D33', '#946419'],
+};
+export const TierBadge = ({tier, size = 16}: {tier: 'silver' | 'gold'; size?: number}) => {
+  const [c0, c1, c2] = TIER_GRADIENTS[tier];
+  const id = `tierGrad_${tier}_${size}`;
+  if (tier === 'gold') {
+    return (
+      <View style={{width: size, height: size, justifyContent: 'center', alignItems: 'center'}}>
+        <Svg width={size} height={size} viewBox="0 0 14 14" fill="none">
+          <Defs>
+            <SvgLinearGradient id={id} x1="6.99968" y1="0.749023" x2="6.99968" y2="13.251" gradientUnits="userSpaceOnUse">
+              <Stop stopColor={c0} />
+              <Stop offset="0.4" stopColor={c1} />
+              <Stop offset="1" stopColor={c2} />
+            </SvgLinearGradient>
+          </Defs>
+          <Path d="M5.61757 1.14802C6.53898 0.616023 7.46038 0.616023 8.38179 1.14802L11.3762 2.87702C12.2982 3.40902 12.7591 4.20702 12.7591 5.27102V8.72902C12.7591 9.79302 12.2982 10.591 11.3762 11.123L8.38179 12.852C7.46038 13.384 6.53898 13.384 5.61757 12.852L2.62312 11.123C1.7012 10.591 1.24023 9.79302 1.24023 8.72902V5.27102C1.24023 4.20702 1.7012 3.40902 2.62312 2.87702L5.61757 1.14802Z" fill={`url(#${id})`} />
+          <Path d="M4.31641 7.17503L6.12474 8.92503L9.68307 5.3667" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" stroke="#FFF" />
+        </Svg>
+      </View>
+    );
+  }
+  return (
+    <View style={{width: size, height: size, justifyContent: 'center', alignItems: 'center'}}>
+      <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+        <Defs>
+          <SvgLinearGradient id={id} x1="8.00001" y1="0.856445" x2="8.00001" y2="15.1444" gradientUnits="userSpaceOnUse">
+            <Stop stopColor={c0} />
+            <Stop offset="0.4" stopColor={c1} />
+            <Stop offset="1" stopColor={c2} />
+          </SvgLinearGradient>
+        </Defs>
+        <Path d="M6.42045 1.31245C7.47349 0.704445 8.52653 0.704445 9.57956 1.31245L13.0018 3.28845C14.0554 3.89645 14.5822 4.80845 14.5822 6.02445V9.97645C14.5822 11.1924 14.0554 12.1044 13.0018 12.7124L9.57956 14.6884C8.52653 15.2964 7.47349 15.2964 6.42045 14.6884L2.99823 12.7124C1.9446 12.1044 1.41779 11.1924 1.41779 9.97645V6.02445C1.41779 4.80845 1.9446 3.89645 2.99823 3.28845L6.42045 1.31245Z" fill={`url(#${id})`} />
+        <Path d="M4.93335 8.20046L7.00002 10.2005L11.0667 6.13379" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" stroke="#FFF" />
+      </Svg>
+    </View>
+  );
+};
+
+// "gold" / "silver" from BuddyBoss member_types (array of labels/objects or
+// an object keyed by slug) or a plan field, '' if neither.
+export const memberTier = (profile: any, basic: any): '' | 'silver' | 'gold' => {
+  const mt = profile?.member_types;
+  const list: any[] = !mt ? [] : Array.isArray(mt) ? mt : Object.entries(mt).map(([k, v]: [string, any]) => (v && typeof v === 'object' ? {...v, _key: k} : {_key: k, name: v}));
+  const labels = list.map(t => (typeof t === 'string' ? t : t?.labels?.singular_name || t?.labels?.name || t?.singular_name || t?.name || t?._key || ''));
+  // membership_tier: "free" | "silver" | "gold" (always "free" on live until paid membership launches)
+  const all = [...labels, basic?.membership_tier, basic?.plan, basic?.membership, basic?.tier].filter(Boolean).join(' ');
+  if (/gold/i.test(all)) return 'gold';
+  if (/silver/i.test(all)) return 'silver';
+  return '';
+};
+
+// Purple-gradient text (#084D92 → #C157DE), e.g. "Active Mentor" on visitor profiles
+const GradientLabel = ({text, style}: {text: string; style: any}) => (
+  <MaskedView maskElement={<Text style={style}>{text}</Text>}>
+    <LinearGradient colors={['#084D92', '#C157DE']} start={{x: 0, y: 0}} end={{x: 1, y: 0}}>
+      <Text style={[style, {opacity: 0}]}>{text}</Text>
+    </LinearGradient>
+  </MaskedView>
+);
+
+// Empty-profile avatar: person outline on a light circle
+const PersonPlaceholderIcon = () => (
+  <Svg width={40} height={40} viewBox="0 0 24 24" fill="none">
+    <Path d="M12 12C14.2091 12 16 10.2091 16 8C16 5.79086 14.2091 4 12 4C9.79086 4 8 5.79086 8 8C8 10.2091 9.79086 12 12 12Z" stroke="#192546" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M5 20C5 16.6863 8.13401 14 12 14C15.866 14 19 16.6863 19 20" stroke="#192546" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+// True when an avatar URL is a real upload, not BuddyBoss's default/mystery image
+const isRealAvatar = (url?: string): boolean =>
+  !!url && /^https?:\/\//i.test(url) && !/mystery|avatar-default|default-avatar|blank|bp-core\/images/i.test(url);
+
+// Complete-your-profile tick (Figma 18px, Dark Blue)
+const StepTickIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
+    <Path fill="#0C4D91" d="M15.2102 4.662C15.1022 4.554 14.9703 4.5 14.8143 4.5C14.6583 4.5 14.5263 4.554 14.4183 4.662L6.56983 12.5098L3.20396 9.16189C3.09597 9.05389 2.96397 8.9999 2.80798 8.9999C2.65198 8.9999 2.51999 9.05389 2.41199 9.16189C2.304 9.26989 2.25 9.40189 2.25 9.55788C2.25 9.71388 2.304 9.84588 2.41199 9.95387L6.17385 13.7158C6.28184 13.8238 6.41384 13.8778 6.56983 13.8778C6.72583 13.8778 6.85782 13.8238 6.96582 13.7158L15.2102 5.45398C15.3182 5.34598 15.3722 5.21398 15.3722 5.05799C15.3722 4.90199 15.3182 4.76999 15.2102 4.662Z" />
+  </Svg>
+);
+
+// "10K+" style connection count (ProjectProfile header)
+export const formatConnCount = (n: number): string => {
+  if (n < 10000) return n.toLocaleString('en-US');
+  if (n >= 1000000) return `${Math.floor(n / 1000000)}M+`;
+  if (n >= 1000) return `${Math.floor(n / 1000)}K+`;
+  return String(n);
+};
 
 const ChevronRightCircle = () => (
   <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
@@ -272,7 +394,7 @@ const Skeleton = ({w, h, r = 6}: {w: any; h: number; r?: number}) => (
 // so any of those fields containing an ampersand or curly quote rendered
 // the raw entity code instead of the real character. Matches the entity
 // set already used elsewhere in this project (apiClient.ts/feedApi.ts).
-const decodeEntities = (text: string): string =>
+export const decodeEntities = (text: string): string =>
   (text || '')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
@@ -299,7 +421,7 @@ const decodeEntities = (text: string): string =>
     .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
 
-const stripHtml = (html: string) =>
+export const stripHtml = (html: string) =>
   decodeEntities((html || '').replace(/<[^>]*>/g, '')).trim();
 
 /** Convert country name to flag emoji */
@@ -522,8 +644,8 @@ const PMsYouMayKnow = ({currentUserId, members: membersProp, navigation}: {curre
 // per Marium's spec.
 // Gradient "sparkle" icon for "New Forum" — exact SVG + gradient stops from
 // Marium's spec.
-const NewForumIcon = () => (
-  <Svg width={12} height={12} viewBox="0 0 15 15" fill="none">
+const NewForumIcon = ({size = 12}: {size?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 15 15" fill="none">
     <Defs>
       <SvgLinearGradient id="forumBadgeGrad" x1="14.2782" y1="12.0188" x2="1.58882" y2="12.5869" gradientUnits="userSpaceOnUse">
         <Stop stopColor="#E257E4" />
@@ -539,8 +661,8 @@ const NewForumIcon = () => (
 
 // Circular reply-arrow icon for "Forum Reply" — same gradient stops, exact
 // SVG from Marium's spec (distinct from the New Forum sparkle icon above).
-const ForumReplyIcon = () => (
-  <Svg width={12} height={12} viewBox="0 0 15 15" fill="none">
+const ForumReplyIcon = ({size = 12}: {size?: number}) => (
+  <Svg width={size} height={size} viewBox="0 0 15 15" fill="none">
     <Defs>
       <SvgLinearGradient id="forumReplyGrad" x1="14.2782" y1="12.0188" x2="1.58882" y2="12.5869" gradientUnits="userSpaceOnUse">
         <Stop stopColor="#E257E4" />
@@ -719,8 +841,150 @@ const ResourceEmptyCard = ({displayName, isOwn, navigation}: {displayName?: stri
   );
 };
 
+// ─── ProjectProfile · Forums card ─────────────────────────────────────────────
+const FORUM_BODY_CHARS = 120;
+
+// One discussion in the Forums slider: 300 x 266, padding 16. H3 title,
+// Body M text ending in a Light Blue "Read more", gradient New Reply/New
+// Forum label + outlined tags, gradient Join Discussion button.
+export const ForumSlideCard = ({forum, navigation, wide}: {forum: any; navigation?: any; wide?: boolean}) => {
+  const title = stripHtml(forum.title || forum.type_label || 'Forum Discussion');
+  const body  = stripHtml(forum.excerpt || forum.content || forum.description || '');
+  const isLong = body.length > FORUM_BODY_CHARS;
+  const shownBody = isLong ? `${body.slice(0, FORUM_BODY_CHARS).trimEnd()}...` : body;
+  const isReply = forum.type === 'reply' || forum.is_reply || forum.type === 'bbp_reply_create';
+  const badgeLabel = forum.type_label || (isReply ? 'New Reply' : 'New Forum');
+  const tags: string[] = (forum.tags || forum.forum_tags || [])
+    .map((t: any) => decodeEntities(typeof t === 'string' ? t : t?.name || ''))
+    .filter(Boolean);
+  const hasValidPermalink = !!forum.permalink && /^https?:\/\//i.test(forum.permalink);
+  const canOpen = isReply ? hasValidPermalink : !!forum.id;
+  const openDiscussion = () => {
+    if (isReply) {
+      if (hasValidPermalink) Linking.openURL(forum.permalink).catch(() => {});
+      return;
+    }
+    if (!forum.id) return;
+    navigation?.navigate('ForumTopic', {topicId: forum.id});
+  };
+
+  return (
+    <TouchableOpacity style={[s.fsCard, wide && s.fsCardWide]} activeOpacity={0.9} onPress={openDiscussion} disabled={!canOpen}>
+      <View style={s.fsTop}>
+        {title ? <Text style={s.fsTitle} numberOfLines={2} ellipsizeMode="tail">{title}</Text> : null}
+        {body ? (
+          <Text style={s.fsBody} numberOfLines={4}>
+            {shownBody}
+            {isLong ? <Text style={s.fsReadMore} onPress={canOpen ? openDiscussion : undefined}>{' Read more'}</Text> : null}
+          </Text>
+        ) : null}
+      </View>
+      <View style={s.fsBottom}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{alignSelf: 'stretch'}} contentContainerStyle={s.fsBadgeRow}>
+          <View style={s.forumBadge}>
+            {isReply ? <ForumReplyIcon size={15} /> : <NewForumIcon size={15} />}
+            <ForumBadgeLabel text={badgeLabel} />
+          </View>
+          {tags.slice(0, 5).map((tag, i) => (
+            <View key={`${tag}-${i}`} style={s.fsTag}><Text style={s.fsTagText}>{tag}</Text></View>
+          ))}
+        </ScrollView>
+        <TouchableOpacity style={s.fsJoinWrap} activeOpacity={0.85} disabled={!canOpen} onPress={openDiscussion}>
+          <LinearGradient
+            colors={['#084D92', '#084D92', '#E257E4']}
+            locations={[0, 0.2965, 1]}
+            start={{x: 0, y: 0.5}} end={{x: 1, y: 0.5}}
+            style={s.fsJoinBtn}>
+            <Text style={s.fsJoinText}>{'Join Discussion'}</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+const ForumsCard = ({forums, navigation}: {forums: any[]; navigation?: any}) => (
+  <View style={s.ppCard}>
+    <View style={s.ppCardHeader}>
+      <View style={s.ppCardTitleWrap}>
+        <Text style={s.ppCardTitle}>{'Forums'}</Text>
+        <Text style={s.ppCardCount}>{`${forums.length} discussion${forums.length === 1 ? '' : 's'}`}</Text>
+      </View>
+      <TouchableOpacity onPress={() => navigation?.navigate('MainApp', {screen: 'Forums'})} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+        <Text style={s.ppViewAll}>{'View all in Forums'}</Text>
+      </TouchableOpacity>
+    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{alignSelf: 'stretch'}} contentContainerStyle={s.resRow}>
+      {forums.map((f: any, i: number) => (
+        <ForumSlideCard key={f.id ?? i} forum={f} navigation={navigation} />
+      ))}
+    </ScrollView>
+  </View>
+);
+
+// ─── ProjectProfile · Resources card ──────────────────────────────────────────
+// Arrow in a 16px ring (Navy) at the end of each resource card's meta row
+const ResourceArrowIcon = () => (
+  <View style={s.resArrowRing}>
+    <Svg width={8} height={8} viewBox="-0.5 0.2 9.6 9.6" fill="none">
+      <Path d="M8.64744 5.88369C9.066 5.3707 9.03608 4.61271 8.5578 4.13467L5.16639 0.744434L4.28104 1.62979L7.05018 4.39834H0.214046C-0.150461 4.39834 -0.445719 4.6936 -0.445719 5.05811C-0.445719 5.42261 -0.150461 5.71787 0.214046 5.71787H7.05252L4.27928 8.49111L5.16463 9.37646L8.5578 5.98272L8.64744 5.88369Z" fill="#192546" />
+    </Svg>
+  </View>
+);
+
+// Card shell like the other sections; header "Resources" + "N articles" +
+// "View all resources"; cards slide horizontally (260 x 265, padding 16,
+// gap 16, radius 11.571, 1px #E8E9F1), image radius 6.943, 37px Light Blue
+// rule under the H4 title, H6 date • type + arrow.
+const ResourcesCard = ({resources, navigation, isOwn}: {resources: ResourceItem[]; navigation?: any; isOwn?: boolean}) => (
+  <View style={s.ppCard}>
+    <View style={s.ppCardHeader}>
+      <View style={s.ppCardTitleWrap}>
+        <Text style={s.ppCardTitle}>{isOwn ? 'Resources' : 'Resources Published on IPM'}</Text>
+        <Text style={s.ppCardCount}>{`${resources.length} article${resources.length === 1 ? '' : 's'}`}</Text>
+      </View>
+      <TouchableOpacity onPress={() => navigation?.navigate('MainApp', {screen: 'Resources'})} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+        <Text style={s.ppViewAll}>{'View all resources'}</Text>
+      </TouchableOpacity>
+    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{alignSelf: 'stretch'}}
+      contentContainerStyle={s.resRow}>
+      {resources.map((r: ResourceItem) => {
+        const img = r.image_url || r.header_image_url;
+        const dateLabel = r.date_formatted
+          || (r.date ? new Date(r.date).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}) : '');
+        const tag = r.category_label || r.type_label || 'Articles';
+        return (
+          <TouchableOpacity
+            key={r.id}
+            style={s.resCard}
+            activeOpacity={0.85}
+            onPress={() => navigation?.navigate('ResourceDetail', {resource: r})}>
+            {img
+              ? <Image source={{uri: img}} style={s.resImg} resizeMode="cover" />
+              : <View style={[s.resImg, {backgroundColor: '#0C4D91'}]} />}
+            <View style={s.resTextBlock}>
+              <Text style={s.resTitle} numberOfLines={2} ellipsizeMode="tail">{decodeEntities(r.title || '')}</Text>
+              <Svg width={37} height={1} viewBox="0 0 37 1" fill="none">
+                <Path d="M0 0.462402H36.745" strokeWidth={0.924658} stroke="#46B0E3" />
+              </Svg>
+              <View style={s.resMetaRow}>
+                <Text style={s.resMeta} numberOfLines={1}>{[dateLabel, tag].filter(Boolean).join('  •  ')}</Text>
+                <ResourceArrowIcon />
+              </View>
+            </View>
+          </TouchableOpacity>
+        );
+      })}
+    </ScrollView>
+  </View>
+);
+
 // ─── Activity Tab — matches web: Resources + Forums sections ─────────────────
-const ActivityTab = ({userId, isOwn, displayName, navigation, profileData}: {userId: number; isOwn?: boolean; displayName: string; navigation?: any; profileData?: any}) => {
+const ActivityTab = ({userId, isOwn, displayName, navigation, profileData, onAnchor, onResourcesCount}: {userId: number; isOwn?: boolean; displayName: string; navigation?: any; profileData?: any; onAnchor?: (key: string, y: number) => void; onResourcesCount?: (n: number) => void}) => {
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [loading,   setLoading]   = useState(true);
 
@@ -744,11 +1008,13 @@ const ActivityTab = ({userId, isOwn, displayName, navigation, profileData}: {use
         // filter param, so we page through the "all" tab and filter by
         // author.user_id client-side, capped at a few pages so one
         // member's profile doesn't walk the entire resources library.
+        // Now server-side: GET resources/items?author={id} (Junaid, 2026-12-14).
+        // The client-side author check stays as a safety net.
         const found: ResourceItem[] = [];
         let page = 1;
-        const MAX_PAGES = 5;
+        const MAX_PAGES = 2;
         while (page <= MAX_PAGES && found.length < 10) {
-          const {items, pagination} = await getResources('all', page).catch(
+          const {items, pagination} = await getResources('all', page, '', null, userId).catch(
             () => ({items: [], pagination: null} as any),
           );
           if (!items.length) break;
@@ -762,6 +1028,7 @@ const ActivityTab = ({userId, isOwn, displayName, navigation, profileData}: {use
         }
 
         setResources(found.slice(0, 10));
+        onResourcesCount?.(Math.min(found.length, 10));
       } finally {
         setLoading(false);
       }
@@ -783,153 +1050,33 @@ const ActivityTab = ({userId, isOwn, displayName, navigation, profileData}: {use
     </View>
   );
 
-  // Resources/Forums/Posts each render independently — populated list, or
-  // an empty-state card — rather than one special "everything is empty"
-  // layout. That special-cased branch used to be the only place an empty
-  // Resources card rendered when Forums/Posts also had nothing, and it
-  // never passed isOwn/navigation to ResourceEmptyCard — so a brand-new
-  // member looking at their OWN empty profile incorrectly saw the visitor
-  // ("Resources published on IPM by {name} will appear here.") card instead
-  // of their own actionable "Publish Your First Resource" prompt. Handling
-  // every section the same way regardless of the other two's state fixes
-  // that and matches Marium's "always show all three" spec.
+  // ProjectProfile: Resources and Forums are hidden entirely when empty
+  // (their chips too — see `chips` in the main screen).
+  if (!resources.length && !forums.length) return null;
   return (
     <View style={s.tabContent}>
-      {/* Resources */}
       {resources.length > 0 ? (
         <>
-          <View style={s.sectionRow}>
-            <Text style={s.sectionTitle}>{'Resources Published on IPM'}</Text>
-            <TouchableOpacity onPress={() => navigation?.navigate('Resources')}>
-              <ChevronRightCircle />
-            </TouchableOpacity>
-          </View>
-          {resources.map((r: ResourceItem) => {
-            const img = r.image_url || r.header_image_url;
-            const dateLabel = r.date_formatted
-              || (r.date ? new Date(r.date).toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'}) : '');
-            const tag = r.category_label || r.type_label || 'Articles';
-            return (
-              <TouchableOpacity
-                key={r.id}
-                style={s.resourceCard}
-                activeOpacity={0.85}
-                // Same in-app navigation ResourcesScreen.tsx uses for every
-                // resource card (handleItemPress → navigation.navigate(
-                // 'ResourceDetail', {resource: item})) — this previously
-                // opened the permalink in an external browser via
-                // Linking.openURL instead of moving to the article inside
-                // the app.
-                onPress={() => navigation?.navigate('ResourceDetail', {resource: r})}>
-                {img
-                  ? <Image source={{uri: img}} style={s.resourceThumb} resizeMode="cover" />
-                  : <View style={[s.resourceThumb, {backgroundColor:'#1A3A6B', alignItems:'center', justifyContent:'center'}]}>
-                      <Text style={{color:'#FFF', fontSize:18}}>{'📄'}</Text>
-                    </View>
-                }
-                <View style={{flex:1}}>
-                  <Text style={s.resourceTitle} numberOfLines={2}>{r.title}</Text>
-                  <View style={s.resourceDivider} />
-                  <Text style={s.resourceMeta}>{dateLabel}{'  ·  '}{tag}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
+          <View style={s.anchorMark} onLayout={e => onAnchor?.('resources', e.nativeEvent.layout.y)} />
+          <ResourcesCard resources={resources} navigation={navigation} isOwn={isOwn} />
         </>
-      ) : (
-        <ResourceEmptyCard displayName={displayName} isOwn={isOwn} navigation={navigation} />
-      )}
-
-      {/* Forums */}
-      <View style={s.divider} />
+      ) : null}
+      {resources.length > 0 && forums.length > 0 ? <View style={{height: 16}} /> : null}
       {forums.length > 0 ? (
         <>
-          <View style={s.sectionRow}>
-            <Text style={s.sectionTitle}>{'Forums'}</Text>
-          </View>
-          {forums.map((f: any) => (
-            <ForumPostCard key={f.id} forum={f} navigation={navigation} />
-          ))}
+          <View style={s.anchorMark} onLayout={e => onAnchor?.('forums', e.nativeEvent.layout.y)} />
+          <ForumsCard forums={forums} navigation={navigation} />
         </>
-      ) : isOwn ? (
-        <>
-          <Text style={s.activitySectionLabel}>{'Forums'}</Text>
-          <View style={s.activityEmptyCard}>
-            <Text style={s.activityEmptyTitle}>{'Join Your First Discussion'}</Text>
-            <Text style={s.activityEmptyDesc}>{'Take part in conversations with project professionals across industries and regions.'}</Text>
-            {/* Route name assumed as 'NewDiscussion' (NewDiscussionScreen.tsx) */}
-            <TouchableOpacity style={s.activityEmptyBtn} onPress={() => navigation?.navigate('NewDiscussion')}>
-              <Text style={s.activityEmptyBtnText}>{'Join Discussion'}</Text>
-            </TouchableOpacity>
-          </View>
-        </>
-      ) : (
-        <EmptyStateCard
-          icon={<ForumsEmptyIcon />}
-          title="Forums"
-          description={`Discussions and replies shared by ${displayName || 'this member'} will appear here.`}
-        />
-      )}
-
-      {/* Posts/Updates */}
-      <View style={s.divider} />
-      {posts.length > 0 ? (
-        <>
-          <View style={s.sectionRow}>
-            <Text style={s.sectionTitle}>{'Posts'}</Text>
-          </View>
-          {posts.map((p: any) => {
-            const text = stripHtml(p.excerpt || p.content?.rendered || p.content || p.title || '');
-            const date = p.date_display || (p.date ? new Date(p.date).toLocaleDateString('en-GB', {day:'2-digit',month:'short',year:'numeric'}) : '');
-            // Tap the row to open the actual post — permalink is the only
-            // thing the API gives us to locate it (no in-app "activity
-            // detail" screen/route exists for these yet).
-            const hasLink = !!p.permalink && /^https?:\/\//i.test(p.permalink);
-            return (
-              <TouchableOpacity
-                key={p.id}
-                style={s.activityRow}
-                activeOpacity={hasLink ? 0.7 : 1}
-                disabled={!hasLink}
-                onPress={() => hasLink && Linking.openURL(p.permalink).catch(() => {})}>
-                <View style={s.activityDot} />
-                <View style={{flex:1}}>
-                  <Text style={s.activityText} numberOfLines={3}>{text}</Text>
-                  <Text style={s.activityTime}>{date}</Text>
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </>
-      ) : isOwn ? (
-        <>
-          <Text style={s.activitySectionLabel}>{'Posts'}</Text>
-          <View style={s.activityEmptyCard}>
-            <Text style={s.activityEmptyTitle}>{'Share an Update with the Community'}</Text>
-            <Text style={s.activityEmptyDesc}>{'Post reflections, lessons learned, or updates from your project work to the IPM Hub.'}</Text>
-            {/* Route name assumed as 'CreatePost' (CreatePostScreen.tsx) */}
-            <TouchableOpacity style={s.activityEmptyBtn} onPress={() => navigation?.navigate('CreatePost')}>
-              <Text style={s.activityEmptyBtnText}>{'Create Your First Post'}</Text>
-            </TouchableOpacity>
-          </View>
-        </>
-      ) : (
-        <EmptyStateCard
-          icon={<PostsEmptyIcon />}
-          title="Posts"
-          description={`Posts and updates shared by ${displayName || 'this member'} on IPM Hub will appear here.`}
-        />
-      )}
-
-      <PMsYouMayKnow currentUserId={userId} members={profileData?.sidebar?.pms_you_may_know?.members} navigation={navigation} />
+      ) : null}
     </View>
   );
 };
 
 // ─── Experience Tab ───────────────────────────────────────────────────────────
-const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {userId: number; isOwn: boolean; navigation: any; displayName?: string; profileData?: any}) => {
+const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData, hideSpecialities, hideProjects, hideWorkEdu, onAnchor}: {userId: number; isOwn: boolean; navigation: any; displayName?: string; profileData?: any; hideSpecialities?: boolean; hideProjects?: boolean; hideWorkEdu?: boolean; onAnchor?: (key: string, y: number) => void}) => {
   const [xprofile, setXprofile] = useState<any>(null);
   const [loading,  setLoading]  = useState(true);
+  const [openingProject, setOpeningProject] = useState<number | null>(null); // project being looked up in the PM Directory
 
   useEffect(() => {
     // This fetch now only serves Credential — Specialities/Experience/
@@ -975,6 +1122,28 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
   }));
   const hasProjects = projects.length > 0;
 
+  // Tap a project → its Project details. The profile's project has no
+  // directory id ({uid}-{slot}) or activity id, so look it up in the PM
+  // Directory (this member + this project name) and open that listing. The
+  // details screen shows the owner view ("View in PMDirectory" / "Edit
+  // project") when it's your own project.
+  const openProject = async (p: any, index: number) => {
+    if (openingProject != null || !userId) return;
+    setOpeningProject(index);
+    try {
+      const name = String(p.name || '').trim();
+      const res = await getPMDirectory({filters: {member: String(userId), project: name}});
+      const norm = (v: string) => v.trim().toLowerCase();
+      const listing = res.items.find(i => i.uid === Number(userId) && norm(i.project) === norm(name)) ?? res.items[0];
+      if (listing) navigation?.push('PMProjectDetail', {listing});
+      else Alert.alert('Project not found', 'This project isn’t in the PM Directory yet.');
+    } catch (e: any) {
+      Alert.alert('Could not open project', e?.message || 'Please try again.');
+    } finally {
+      setOpeningProject(null);
+    }
+  };
+
   const experienceEntries = (profileData?.experience || []).map((e: any) => ({
     title: decodeEntities(e.job_title || ''),
     company: decodeEntities(e.company || ''),
@@ -1009,7 +1178,7 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
       {/* Specialities — no outer heading/pencil row anymore; card is
           self-contained per Figma. Edit affordance deferred (empty-state
           '+' only) — TODO: add an edit entry point for populated state. */}
-      {specialities.length > 0 ? (
+      {hideSpecialities ? null : specialities.length > 0 ? (
         <View style={s.specialitiesSection}>
           <Text style={s.sectionTitle}>{'Specialities'}</Text>
           <View style={s.tagsRow}>
@@ -1034,17 +1203,22 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
         </View>
       )}
 
-      <View style={s.dividerFlat} />
+      {hideSpecialities ? null : <View style={s.dividerFlat} />}
 
       {/* Projects — from the new consolidated endpoint (profileData.projects),
           an array so this now supports real multiple entries. Each
           project's own specialities[] comes straight from the backend too
           — no more guessing at a per-project tags field. */}
-      {hasProjects ? (
+      {hideProjects ? null : hasProjects ? (
         <>
           <Text style={s.sectionTitle}>{'Projects'}</Text>
           {projects.map((p, i) => (
-            <View key={i} style={[s.projectCard, i > 0 && {marginTop:12}]}>
+            <TouchableOpacity
+              key={i}
+              activeOpacity={0.8}
+              disabled={openingProject != null}
+              onPress={() => openProject(p, i)}
+              style={[s.projectCard, i > 0 && {marginTop:12}, openingProject === i && {opacity:0.6}]}>
               {p.image_url ? (
                 <Image source={{uri: p.image_url}} style={s.projectThumb} />
               ) : (
@@ -1065,7 +1239,7 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
                   </View>
                 )}
               </View>
-            </View>
+            </TouchableOpacity>
           ))}
         </>
       ) : (
@@ -1077,7 +1251,7 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
               <Text style={s.infoCardDesc}>{isOwn ? 'You haven’t added any project details yet.' : `${displayName || 'This member'} hasn’t added any project details yet.`}</Text>
             </View>
             {isOwn && (
-              <TouchableOpacity onPress={() => navigation?.navigate('EditProjects')}>
+              <TouchableOpacity onPress={() => navigation?.navigate('EditProjectsList')}>
                 <Text style={s.infoCardPlus}>{'+'}</Text>
               </TouchableOpacity>
             )}
@@ -1085,8 +1259,10 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
         </View>
       )}
 
-      <View style={s.dividerFlat} />
+      {hideProjects ? null : <View style={s.dividerFlat} />}
 
+      {hideWorkEdu ? null : (<>
+      <View style={s.anchorMarkGap24} onLayout={e => onAnchor?.('work', e.nativeEvent.layout.y)} />
       {/* Experience */}
       {hasExperience ? (
         <>
@@ -1111,7 +1287,7 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
               <Text style={s.infoCardDesc}>{isOwn ? 'You haven’t added your professional experience yet.' : `${displayName || 'This member'} hasn’t added their professional experience yet.`}</Text>
             </View>
             {isOwn && (
-              <TouchableOpacity onPress={() => navigation?.navigate('EditExperience')}>
+              <TouchableOpacity onPress={() => navigation?.navigate('EditExperienceList')}>
                 <Text style={s.infoCardPlus}>{'+'}</Text>
               </TouchableOpacity>
             )}
@@ -1121,6 +1297,7 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
 
       <View style={s.dividerFlat} />
 
+      <View style={s.anchorMarkGap24} onLayout={e => onAnchor?.('education', e.nativeEvent.layout.y)} />
       {/* Education — from the new consolidated endpoint (profileData.education),
           array-based so this now supports multiple entries too. */}
       {hasEducation ? (
@@ -1146,7 +1323,7 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
               <Text style={s.infoCardDesc}>{isOwn ? 'You haven’t added your education details yet.' : `${displayName || 'This member'} hasn’t added their education details yet.`}</Text>
             </View>
             {isOwn && (
-              <TouchableOpacity onPress={() => navigation?.navigate('EditEducation')}>
+              <TouchableOpacity onPress={() => navigation?.navigate('EditEducationList')}>
                 <Text style={s.infoCardPlus}>{'+'}</Text>
               </TouchableOpacity>
             )}
@@ -1155,7 +1332,9 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
       )}
 
       <View style={s.dividerFlat} />
+      </>)}
 
+      <View style={s.anchorMarkGap24} onLayout={e => onAnchor?.('credentials', e.nativeEvent.layout.y)} />
       {/* Credential — confirmed field IDs (group 7), same timeline style. */}
       {hasCredential ? (
         <>
@@ -1175,7 +1354,7 @@ const ExperienceTab = ({userId, isOwn, navigation, displayName, profileData}: {u
               <Text style={s.infoCardDesc}>{isOwn ? 'You haven’t added your Credential details yet.' : `${displayName || 'This member'} hasn’t added their Credential details yet.`}</Text>
             </View>
             {isOwn && (
-              <TouchableOpacity onPress={() => navigation?.navigate('EditCredential')}>
+              <TouchableOpacity onPress={() => navigation?.navigate('EditCredentialList')}>
                 <Text style={s.infoCardPlus}>{'+'}</Text>
               </TouchableOpacity>
             )}
@@ -1519,6 +1698,136 @@ const CertificationCard = ({cert, navigation, isOwn}: {cert: any; navigation?: a
           </Text>
         </View>
       ) : null}
+    </View>
+  );
+};
+
+// ─── ProjectProfile · Courses & Certifications card ───────────────────────────
+// Course: 300 x 140, radius 8, 1px #E8E9F1. 104px image panel; text panel
+// padding 14/12, space-between: H4 title (3 lines) + Light Blue rule, then
+// date / delivery rows.
+const CourseSlideCard = ({c, navigation}: {c: any; navigation?: any}) => {
+  const dates = [c.start_date, c.status_slug === 'completed' ? c.completed_date : ''].filter(Boolean).join(' → ');
+  return (
+    <TouchableOpacity style={s.ccCourse} activeOpacity={0.85} onPress={() => navigation?.navigate('CourseDetail', {courseId: c.id})}>
+      <View style={s.ccCourseImg}>
+        <LinearGradient colors={['#ABE4FF', '#FFFFFF']} style={s.ccFill} />
+        {c.logo_url ? <Image source={{uri: c.logo_url}} style={s.ccFill} resizeMode="cover" /> : null}
+      </View>
+      <View style={s.ccCourseText}>
+        <View style={s.ccTitleBlock}>
+          <Text style={s.ccTitle} numberOfLines={3} ellipsizeMode="tail">{stripHtml(c.title || '')}</Text>
+          <View style={s.ccCourseRule} />
+        </View>
+        <View style={s.ccMetaBlock}>
+          {dates ? (
+            <View style={s.courseMetaRow}>
+              <CalendarIcon />
+              <Text style={s.courseMetaTextV2} numberOfLines={1}>{dates}</Text>
+            </View>
+          ) : null}
+          {c.delivery ? (
+            <View style={s.courseMetaRow}>
+              <FormatDeliveryIcon />
+              <Text style={s.courseMetaTextV2} numberOfLines={1}>{stripHtml(c.delivery)}</Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+};
+
+// Certification: 280 x 219. Gradient logo panel; H4 title + badge, 43px
+// Light Blue rule, Body S description, H5 status, Dark Blue See Certificate.
+const CertSlideCard = ({cert}: {cert: any}) => {
+  const title = stripHtml(cert.title || cert.name || '');
+  const desc = cert.title && cert.name && cert.name !== cert.title ? stripHtml(cert.name) : '';
+  const rawStatus = stripHtml(cert.status?.label || cert.status_label || '');
+  const status = rawStatus.split(' - ')[0];
+  const isExpired = cert.status?.code === 'expired' || /expired/i.test(status);
+  return (
+    <View style={s.ccCert}>
+      <LinearGradient colors={['#ABE4FF', '#FFFFFF']} style={s.ccCertImg}>
+        {cert.logo_url
+          ? <Image source={{uri: cert.logo_url}} style={s.ccFill} resizeMode="cover" />
+          : <View style={[s.ccFill, {backgroundColor: '#0C4D91'}]} />}
+      </LinearGradient>
+      <View style={s.ccCertText}>
+        <View style={s.ccCertTop}>
+          <View style={s.ccCertTitleRow}>
+            <Text style={[s.ccTitle, {flex: 1}]} numberOfLines={2} ellipsizeMode="tail">{title}</Text>
+            <CertBadgeIcon />
+          </View>
+          <Svg width={43} height={2} viewBox="0 0 43 2" fill="none">
+            <Path d="M0 0.75H42.954" strokeWidth={1.5} stroke="#46B0E3" />
+          </Svg>
+          {desc ? <Text style={s.ccCertDesc} numberOfLines={4} ellipsizeMode="tail">{desc}</Text> : null}
+          {status ? <Text style={[s.ccCertStatus, isExpired && {color: '#ED3241'}]}>{status}</Text> : null}
+        </View>
+        {cert.certificate_url ? (
+          <TouchableOpacity style={s.ccCertBtn} activeOpacity={0.85} onPress={() => Linking.openURL(cert.certificate_url)}>
+            <Text style={s.ccCertBtnText}>{'See Certificate'}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+};
+
+const CoursesCertsCard = ({profileData, isOwn, displayName, navigation}: any) => {
+  const courses: any[] = profileData?.courses || [];
+  const certs: any[] = profileData?.certifications || [];
+  const who = displayName || 'This member';
+  return (
+    <View style={s.ppSectionWrap}>
+      <View style={s.ppCard}>
+        <View style={s.ppCardHeader}>
+          <View style={s.ppCardTitleWrap}>
+            <Text style={s.ppCardTitle}>{'Courses & Certifications'}</Text>
+          </View>
+        </View>
+
+        {!courses.length && !certs.length ? (
+          <EmptyPanel
+            icon={<PanelCourseIcon />}
+            title="Start your first IPM course"
+            desc="Courses you take and certificates you earn will show up here automatically."
+            actionLabel="Browse courses"
+            onAction={() => navigation?.navigate('Courses')}
+          />
+        ) : (<>
+        {/* Courses */}
+        <View style={s.ccSubHeader}>
+          <Text style={s.ccSubTitle}>{'Courses'}</Text>
+          <TouchableOpacity onPress={() => navigation?.navigate('Courses')} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Text style={s.ppViewAll}>{'View all courses'}</Text>
+          </TouchableOpacity>
+        </View>
+        {courses.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{alignSelf: 'stretch'}} contentContainerStyle={s.resRow}>
+            {courses.map((c, i) => <CourseSlideCard key={c.id ?? i} c={c} navigation={navigation} />)}
+          </ScrollView>
+        ) : (
+          <Text style={s.ppEmptyText}>{isOwn ? 'You don’t have any Courses yet.' : `${who} doesn't have any Courses yet.`}</Text>
+        )}
+
+        {/* Certifications */}
+        <View style={s.ccSubHeader}>
+          <Text style={s.ccSubTitle}>{'Certifications'}</Text>
+          <TouchableOpacity onPress={() => navigation?.navigate('Certifications')} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <Text style={s.ppViewAll}>{'View all certifications'}</Text>
+          </TouchableOpacity>
+        </View>
+        {certs.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{alignSelf: 'stretch'}} contentContainerStyle={s.resRow}>
+            {certs.map((cert, i) => <CertSlideCard key={cert.certificate_id || i} cert={cert} />)}
+          </ScrollView>
+        ) : (
+          <Text style={s.ppEmptyText}>{isOwn ? 'You don’t have any Certifications yet.' : `${who} doesn't have any Certifications yet.`}</Text>
+        )}
+        </>)}
+      </View>
     </View>
   );
 };
@@ -1920,7 +2229,7 @@ const MentorshipTab = ({userId, mentorId, profile, navigation}: {userId: number;
 };
 
 // ─── Profile Header ───────────────────────────────────────────────────────────
-const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, following, onFollow, onMore, navigation, userId}: any) => {
+const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, following, onFollow, onMore, onOwnerMore, hideMore, navigation, userId, isMentor, onConnectionsPress, onGetInTouch, hasContact}: any) => {
   const xmap = parseXprofile(profile?.xprofile);
   const basic = profileData?.basic;
 
@@ -1939,7 +2248,7 @@ const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, followi
   );
 
   const avatarUrl   = basic?.avatar_url || profile?.avatar_urls?.full || profile?.avatar_urls?.thumb || '';
-  const coverUrl    = profile?.cover_url || '';
+  const coverUrl    = profile?.cover_url || basic?.cover_url || '';
   const designation = decodeEntities(basic?.headline || xmap['job title'] || xmap['field_1097'] || searchXField(xmap, 'position', 'title'));
   const country      = decodeEntities(basic?.country || xmap['country'] || xmap['field_1099'] || searchXField(xmap, 'country'));
   const city        = decodeEntities(xmap['city'] || searchXField(xmap, 'city', 'location'));
@@ -1954,7 +2263,31 @@ const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, followi
   // Real numbers from the new endpoint's sidebar — no more guessed/
   // hardcoded placeholders.
   const pduTotal   = profileData?.sidebar?.pdus?.total;
+  // Silver / Gold membership badge next to the name
+  const tier = memberTier(profile, {...basic, membership_tier: profileData?.membership_tier ?? basic?.membership_tier});
   const badgeCount = profileData?.sidebar?.badges?.count;
+
+  // ProjectProfile connections row — followers from the consolidated
+  // member-profile endpoint: avatar pile (first 3) + "A, B and N others".
+  const connFollowers: any[] = profileData?.connections?.followers || [];
+  const connCount: number = profileData?.connections?.followers_count ?? connFollowers.length ?? 0;
+  // Visitors see mutual connections (member-profile.mutual_connections: count
+  // + up to 3 members); the owner sees their own followers.
+  const mutualRaw: any = profileData?.mutual_connections;
+  const mutualMembers: any[] = Array.isArray(mutualRaw)
+    ? mutualRaw
+    : (mutualRaw?.members || mutualRaw?.users || mutualRaw?.items || []);
+  const mutualCount: number = Number(Array.isArray(mutualRaw) ? mutualRaw.length : (mutualRaw?.count ?? mutualRaw?.total ?? mutualMembers.length)) || 0;
+  const pileSource: any[] = !isOwn && mutualRaw ? mutualMembers : connFollowers;
+  const connPile = pileSource.slice(0, 3).map((m: any) => ({...m, avatar_url: m?.avatar_url || m?.avatar || m?.avatar_urls?.thumb || ''}));
+  const connNames = pileSource.slice(0, 2).map((m: any) => decodeEntities(m?.name || m?.display_name || '')).filter(Boolean);
+  const namesTotal = !isOwn && mutualRaw ? mutualCount : connCount;
+  const connOthers = Math.max(0, namesTotal - connNames.length);
+  const connNamesLine = connNames.length
+    ? (!isOwn && mutualRaw
+        ? `${connNames.join(', ')}${connOthers > 0 ? ` and ${connOthers} other${connOthers === 1 ? '' : 's'}` : ''} you know`
+        : `${connNames.join(', ')}${connOthers > 0 ? ` and ${connOthers} other${connOthers === 1 ? '' : 's'} you know` : ''}`)
+    : '';
 
   if (__DEV__) {
     console.log('[Header] name:', displayName, '| job:', designation, '| country:', country, '| bio:', bio?.slice(0,50));
@@ -2010,10 +2343,10 @@ const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, followi
         <BackButton navigation={navigation} style={s.coverBack} />
         {/* Three dots — top-right of the cover, other members' profiles only.
             Opens the More Options sheet (Report / Block). */}
-        {!isOwn && !loading && (
+        {!loading && !hideMore && (!isOwn || onOwnerMore) && (
           <TouchableOpacity
             style={s.coverMore}
-            onPress={onMore}
+            onPress={isOwn ? onOwnerMore : onMore}
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
             <MoreDotsIcon />
           </TouchableOpacity>
@@ -2027,10 +2360,9 @@ const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, followi
           <View style={s.avatarWrap}>
             {loading
               ? <View style={[s.avatar, {backgroundColor:'#E0E0E0'}]} />
-              : <Image
-                  source={avatarUrl ? {uri: avatarUrl} : require('../assets/images/ipmfeedlogo.png')}
-                  style={s.avatar}
-                />
+              : isRealAvatar(avatarUrl)
+                ? <Image source={{uri: avatarUrl}} style={s.avatar} />
+                : <View style={[s.avatar, s.avatarPlaceholder]}><PersonPlaceholderIcon /></View>
             }
             {/* Camera btn — always visible so user can change DP */}
             {isOwn && (
@@ -2052,14 +2384,90 @@ const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, followi
           </View>
         ) : (
           <>
-            <View style={s.nameRow}>
-              <Text style={s.name}>{displayName}</Text>
-              {flagEmoji ? <Text style={s.flagEmoji}>{flagEmoji}</Text> : null}
+            {/* ProjectProfile · name block (gap 4): name + flag + Active Mentor,
+                job title, location · Get in touch */}
+            <View style={s.nameBlock}>
+              <View style={s.nameRow}>
+                <Text style={s.name}>{displayName}</Text>
+                {tier ? <TierBadge tier={tier} /> : null}
+                {flagEmoji ? (
+                  <View style={s.flagBox}><Text style={s.flagEmoji}>{flagEmoji}</Text></View>
+                ) : null}
+                {false && isMentor ? ( /* pill retired: Active Mentor is inline on the job line (Figma) */
+                  <LinearGradient
+                    colors={['#084D92', '#C157DE']}
+                    start={{x: 0, y: 0}} end={{x: 1, y: 0}}
+                    style={s.mentorTag}>
+                    <Text style={s.mentorTagText}>{'Active Mentor'}</Text>
+                  </LinearGradient>
+                ) : null}
+              </View>
+              {designation || isMentor ? (
+                <View style={s.designationRow}>
+                  {designation ? <Text style={s.designation}>{designation}</Text> : null}
+                  {isMentor ? (
+                    <>
+                      {designation ? <Text style={s.designation}>{' · '}</Text> : null}
+                      <GradientLabel text="Active Mentor" style={s.mentorInline} />
+                    </>
+                  ) : null}
+                </View>
+              ) : isOwn ? (
+                <TouchableOpacity onPress={() => navigation?.navigate('EditProfileDetails')}>
+                  <Text style={s.addHeadline}>{'Add a headline so members know what you do'}</Text>
+                </TouchableOpacity>
+              ) : null}
+              {(locationStr || isOwn || (!isBlocked && linkedInUrl)) ? (
+                <View style={s.locationRow}>
+                  {(locationStr || isOwn) ? <HeaderPinIcon /> : null}
+                  {locationStr ? (
+                    <Text style={s.location}>{locationStr}</Text>
+                  ) : isOwn ? (
+                    <TouchableOpacity onPress={() => navigation?.navigate('EditProfileDetails')}>
+                      <Text style={s.addLocation}>{'Add your location'}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                  {(locationStr || isOwn) && !isBlocked && (hasContact || isOwn) ? <Text style={s.location}>{'·'}</Text> : null}
+                  {!isBlocked && (hasContact || isOwn) ? (
+                    <TouchableOpacity
+                      onPress={hasContact ? onGetInTouch : () => navigation?.navigate('EditProfileDetails')}
+                      hitSlop={{top: 8, bottom: 8, left: 4, right: 4}}>
+                      <Text style={s.getInTouch}>{'Get in touch'}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
-            {designation ? <Text style={s.designation}>{designation}</Text> : null}
-            {locationStr ? <Text style={s.location}>{locationStr}</Text> : null}
+
+            {/* ProjectProfile · connections row: avatar pile + count + names */}
+            {!isBlocked && connCount > 0 ? (
+              <TouchableOpacity style={s.hdrConnRow} activeOpacity={0.7} onPress={onConnectionsPress} disabled={!onConnectionsPress}>
+                {connPile.length > 0 ? (
+                  <View style={s.hdrConnPile}>
+                    {connPile.map((m: any, i: number) => (
+                      <Image
+                        key={m?.user_id ?? i}
+                        source={m?.avatar_url ? {uri: m.avatar_url} : require('../assets/images/ipmfeedlogo.png')}
+                        style={[s.hdrConnAvatar, i > 0 && {marginLeft: -8}]}
+                      />
+                    ))}
+                  </View>
+                ) : null}
+                <View style={{flex: 1}}>
+                  <Text style={s.hdrConnCount}>{`${formatConnCount(connCount)} connection${connCount === 1 ? '' : 's'}`}</Text>
+                  {connNamesLine ? <Text style={s.hdrConnNames} numberOfLines={1} ellipsizeMode="tail">{connNamesLine}</Text> : null}
+                </View>
+              </TouchableOpacity>
+            ) : !isBlocked && isOwn ? (
+              <TouchableOpacity style={s.hdrConnRow} activeOpacity={0.7} onPress={() => navigation?.navigate('Members')}>
+                <View style={{flex: 1}}>
+                  <Text style={s.hdrConnCount}>{'0 connections'}</Text>
+                  <Text style={s.findPeople} numberOfLines={1} ellipsizeMode="tail">{'Find people you know'}</Text>
+                </View>
+              </TouchableOpacity>
+            ) : null}
             {/* Blocked: only name / title / location remain (Figma) */}
-            {bio && !isBlocked ? <Text style={s.bioText}>{bio}</Text> : null}
+            {/* Bio now lives in the ProjectProfile "About" card below the header */}
 
             {/* Real PDU count from the new consolidated endpoint's
                 sidebar.pdus.total — no longer a placeholder. */}
@@ -2071,55 +2479,1170 @@ const ProfileHeader = ({profile, profileData, loading, isOwn, isBlocked, followi
                 grid when the id isn't the viewer's own. */}
             {!isBlocked && <TouchableOpacity style={s.badgesRow} onPress={() => navigation?.navigate('Badges', {userId})}>
               <Text style={s.badgesText}>
-                {isOwn ? 'My Badges' : 'View Badges'}
-                {isOwn && typeof pduTotal === 'number' ? <Text style={s.badgesDot}>{`  ·  ${pduTotal} PDUs`}</Text> : null}
+                {isOwn ? (badgeCount === 0 ? 'Earn My Badge' : 'My Badges') : 'View Badges'}
+                {isOwn && typeof pduTotal === 'number' ? <Text style={s.badgesDot}>{` · ${pduTotal} PDUs`}</Text> : null}
               </Text>
             </TouchableOpacity>}
 
             {/* Blocked: LinkedIn / Follow are hidden (Figma) */}
-            {!isBlocked && <View style={s.actionRow}>
-              {/* LinkedIn button — with icon */}
-              <TouchableOpacity
-                style={[s.headerBtn, !linkedInUrl && s.headerBtnDisabled]}
-                onPress={handleLinkedIn}
-                disabled={!linkedInUrl}>
-                <LinkedInIcon />
-                <Text style={s.headerBtnText}>{'LinkedIn'}</Text>
-              </TouchableOpacity>
+            {/* ProjectProfile · own profile: Edit Profile + Add project
+                (LinkedIn is now the "Get in touch" link above) */}
+            {isOwn && !isBlocked && (
+              <View style={s.ownActionRow}>
+                <TouchableOpacity style={s.ownEditBtn} onPress={() => navigation?.navigate('EditProfile')}>
+                  <EditProfileIcon />
+                  <Text style={s.ownEditBtnText}>{'Edit Profile'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={s.ownAddBtn} onPress={() => navigation?.navigate('EditProjects', {addNew: true})}>
+                  <PlusIcon />
+                  <Text style={s.ownAddBtnText}>{'Add project'}</Text>
+                </TouchableOpacity>
+              </View>
+            )}
 
-              {/* Edit Profile — own profile only */}
-              {isOwn && (
+            {/* Visitor buttons (ProjectProfile): + Follow / ✓ Following and Message,
+                40px pills like the owner's. LinkedIn moved to "Get in touch". */}
+            {!isOwn && !isBlocked && (
+              <View style={s.ownActionRow}>
                 <TouchableOpacity
-                  style={s.headerBtn}
-                  onPress={() => navigation?.navigate('EditProfile')}>
-                  <EditIcon />
-                  <Text style={s.headerBtnText}>{'Edit Profile'}</Text>
+                  style={[s.ownAddBtn, s.visitorBtn, following && {backgroundColor: '#46B0E3'}]}
+                  onPress={onFollow}
+                  activeOpacity={0.85}>
+                  <Text style={s.ownAddBtnText} numberOfLines={1}>{following ? '✓  Following' : '+  Follow'}</Text>
                 </TouchableOpacity>
-              )}
-
-              {/* Message — other profiles, only when you follow them */}
-              {!isOwn && following && (
-                <TouchableOpacity style={s.headerBtn} onPress={handleMessage}>
-                  <SendIcon />
-                  <Text style={s.headerBtnText}>{'Message'}</Text>
-                </TouchableOpacity>
-              )}
-
-              {/* Follow button — other profiles only */}
-              {!isOwn && (
-                <TouchableOpacity
-                  style={[s.followBtn, following && s.followBtnFollowing]}
-                  onPress={onFollow}>
-                  <Text
-                    style={[s.followBtnText, following && s.followBtnTextFollowing]}
-                    numberOfLines={1}>
-                    {following ? '✓ Following' : '+ Follow'}
-                  </Text>
-                </TouchableOpacity>
-              )}
-            </View>}
+                {profileData?.can_message !== false ? (
+                  <TouchableOpacity style={[s.ownEditBtn, s.visitorBtn]} onPress={handleMessage} activeOpacity={0.85}>
+                    <SendIcon />
+                    <Text style={s.ownEditBtnText} numberOfLines={1}>{'Message'}</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {linkedInUrl ? (
+                  <TouchableOpacity style={[s.ownEditBtn, s.visitorBtn]} onPress={handleLinkedIn} activeOpacity={0.85}>
+                    <LinkedInIcon />
+                    <Text style={s.ownEditBtnText} numberOfLines={1}>{'LinkedIn'}</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            )}
           </>
         )}
+      </View>
+    </View>
+  );
+};
+
+// ─── ProjectProfile · empty-section panel ─────────────────────────────────────
+// #F4F7FB panel (padding 16, gap 12, radius 10): 44px white round icon,
+// 16/700 title, grey caption, outlined "+ action" pill (40px, radius 50).
+const PanelPlusIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path fill="#0C4D91" d="M6.25191 2.37591C6.25191 2.27191 6.21591 2.18391 6.14391 2.11191C6.07191 2.03991 5.98391 2.00391 5.87991 2.00391C5.77591 2.00391 5.68791 2.03991 5.61591 2.11191C5.53591 2.18391 5.49591 2.27191 5.49591 2.37591V5.49591H2.37591C2.27191 5.49591 2.18391 5.53591 2.11191 5.61591C2.03991 5.68791 2.00391 5.77591 2.00391 5.87991C2.00391 5.98391 2.03991 6.07191 2.11191 6.14391C2.18391 6.21591 2.27191 6.25191 2.37591 6.25191H5.49591V9.37191C5.49591 9.47591 5.53591 9.56391 5.61591 9.63591C5.68791 9.70791 5.77591 9.74391 5.87991 9.74391C5.98391 9.74391 6.07191 9.70791 6.14391 9.63591C6.21591 9.56391 6.25191 9.47591 6.25191 9.37191V6.25191H9.37191C9.47591 6.25191 9.56791 6.21591 9.64791 6.14391C9.71991 6.07191 9.75591 5.98391 9.75591 5.87991C9.75591 5.76791 9.71991 5.67591 9.64791 5.60391C9.57591 5.53191 9.48391 5.49591 9.37191 5.49591H6.25191V2.37591Z" />
+  </Svg>
+);
+
+const PanelPersonIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
+    <Path d="M12 12C14.2091 12 16 10.2091 16 8C16 5.79086 14.2091 4 12 4C9.79086 4 8 5.79086 8 8C8 10.2091 9.79086 12 12 12Z" stroke="#192546" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M5 20C5 16.6863 8.13401 14 12 14C15.866 14 19 16.6863 19 20" stroke="#192546" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
+
+// 20px icons for the empty-section panels (Figma)
+const PanelExperienceIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path fillRule="evenodd" clipRule="evenodd" fill="#192546" d="M11.999 2.7002C12.4764 2.7002 12.9346 2.88988 13.2722 3.22754C13.6095 3.56498 13.7995 4.02226 13.7996 4.49951V5.2002H15.9993C17.2695 5.2002 18.2991 6.22973 18.2991 7.5V15C18.2989 16.2701 17.2694 17.2998 15.9993 17.2998H3.99976C2.72957 17.2998 1.70008 16.2701 1.69995 15V7.5C1.69995 6.22975 2.7295 5.2002 3.99976 5.2002H6.19946V4.49951C6.19953 4.0223 6.38948 3.56501 6.72681 3.22754C7.06437 2.88998 7.52261 2.7002 8 2.7002H11.999ZM3.29907 11.3V15C3.2992 15.3865 3.61326 15.6995 3.99976 15.6995H15.9993C16.3857 15.6995 16.6998 15.3864 16.7 15V11.3H3.29907ZM3.99976 6.79932C3.61316 6.79932 3.29907 7.1134 3.29907 7.5V9.69971H16.7V7.5C16.7 7.11342 16.3858 6.79932 15.9993 6.79932H3.99976ZM8 4.29932C7.94714 4.29932 7.89588 4.32063 7.8584 4.35791C7.82093 4.39538 7.79987 4.44658 7.7998 4.49951V5.2002H12.1992V4.49951C12.1992 4.44659 12.1781 4.39541 12.1406 4.35791C12.1032 4.32069 12.052 4.29932 11.999 4.29932H8Z" />
+  </Svg>
+);
+const PanelEducationIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path fillRule="evenodd" clipRule="evenodd" fill="#192546" d="M9.72778 3.74788C9.93254 3.67388 10.1605 3.68594 10.3577 3.7845L18.3569 7.78475C18.6279 7.92025 18.8 8.1971 18.8 8.50008C18.8 8.52141 18.7969 8.54252 18.7952 8.56356V12.5003C18.7947 12.9417 18.4371 13.2999 17.9956 13.2999C17.5541 13.2999 17.1965 12.9418 17.196 12.5003V9.79524L15.2954 10.7462V13.5001C15.2953 13.701 15.2193 13.8957 15.083 14.0433C13.7398 15.498 12.0297 16.3004 9.99512 16.3004C7.96053 16.3002 6.25039 15.4982 4.90723 14.0433C4.77095 13.8957 4.6962 13.701 4.69604 13.5001V10.7425L1.64185 9.21541C1.37091 9.07993 1.20004 8.80299 1.19995 8.50008C1.19999 8.19713 1.3709 7.92026 1.64185 7.78475L9.64233 3.7845L9.72778 3.74788ZM6.29517 13.1754C7.31113 14.1773 8.53323 14.6999 9.99512 14.7C11.4567 14.7 12.6792 14.178 13.6951 13.1766V11.5457L10.3577 13.2157C10.1326 13.3282 9.86743 13.328 9.64233 13.2157L6.29517 11.5421V13.1754ZM3.78784 8.49886L9.99878 11.6043L16.2109 8.49886L9.99878 5.39339L3.78784 8.49886Z" />
+  </Svg>
+);
+const PanelCourseIcon = () => (
+  <Svg width={16} height={17} viewBox="0 0 16 17" fill="none">
+    <Path fill="#192546" d="M7.08743 8.26932C7.27018 8.26932 7.44545 8.34192 7.57467 8.47115C7.7039 8.60039 7.77649 8.77566 7.77649 8.95843C7.77649 9.14119 7.7039 9.31647 7.57467 9.4457C7.44545 9.57493 7.27018 9.64754 7.08743 9.64754H5.02025C4.8375 9.64754 4.66224 9.57493 4.53301 9.4457C4.40379 9.31647 4.33119 9.14119 4.33119 8.95843C4.33119 8.77566 4.40379 8.60039 4.53301 8.47115C4.66224 8.34192 4.8375 8.26932 5.02025 8.26932H7.08743ZM11.2218 6.20199C11.2218 6.01923 11.1492 5.84395 11.02 5.71471C10.8908 5.58548 10.7155 5.51288 10.5327 5.51288H5.02025C4.8375 5.51288 4.66224 5.58548 4.53301 5.71471C4.40379 5.84395 4.33119 6.01923 4.33119 6.20199C4.33119 6.38475 4.40379 6.56003 4.53301 6.68926C4.66224 6.8185 4.8375 6.8911 5.02025 6.8911H10.5327C10.7155 6.8911 10.8908 6.8185 11.02 6.68926C11.1492 6.56003 11.2218 6.38475 11.2218 6.20199ZM5.02025 4.13466H10.5327C10.7155 4.13466 10.8908 4.06206 11.02 3.93282C11.1492 3.80359 11.2218 3.62831 11.2218 3.44555C11.2218 3.26279 11.1492 3.08751 11.02 2.95827C10.8908 2.82904 10.7155 2.75644 10.5327 2.75644H5.02025C4.8375 2.75644 4.66224 2.82904 4.53301 2.95827C4.40379 3.08751 4.33119 3.26279 4.33119 3.44555C4.33119 3.62831 4.40379 3.80359 4.53301 3.93282C4.66224 4.06206 4.8375 4.13466 5.02025 4.13466ZM13.289 13.3991V16.0404C13.289 16.1387 13.2599 16.2348 13.2053 16.3166C13.1507 16.3983 13.0731 16.462 12.9823 16.4997C12.8915 16.5373 12.7916 16.5471 12.6952 16.5279C12.5988 16.5087 12.5102 16.4614 12.4407 16.3919L11.9109 15.8626L11.381 16.3919C11.3115 16.4614 11.2229 16.5087 11.1265 16.5279C11.0301 16.5471 10.9302 16.5373 10.8394 16.4997C10.7486 16.462 10.671 16.3983 10.6164 16.3166C10.5618 16.2348 10.5327 16.1387 10.5327 16.0404V13.3991C10.0072 13.0971 9.5963 12.6298 9.36397 12.07C9.13163 11.5102 9.09092 10.8893 9.24818 10.3039C9.40544 9.71853 9.75184 9.2016 10.2334 8.83361C10.715 8.46562 11.3048 8.26723 11.9109 8.26932C12.1438 8.27223 12.3754 8.30512 12.5999 8.36717V3.44555C12.5999 2.89726 12.3821 2.37143 11.9945 1.98373C11.6068 1.59603 11.081 1.37822 10.5327 1.37822H5.02025C4.472 1.37822 3.94621 1.59603 3.55854 1.98373C3.17086 2.37143 2.95307 2.89726 2.95307 3.44555V11.7149C2.95307 12.2632 3.17086 12.789 3.55854 13.1767C3.94621 13.5644 4.472 13.7822 5.02025 13.7822H8.46555C8.6483 13.7822 8.82357 13.8548 8.95279 13.984C9.08202 14.1133 9.15461 14.2885 9.15461 14.4713C9.15461 14.6541 9.08202 14.8293 8.95279 14.9586C8.82357 15.0878 8.6483 15.1604 8.46555 15.1604H5.02025C4.10684 15.1593 3.23115 14.796 2.58527 14.15C1.93938 13.5041 1.57605 12.6283 1.57495 11.7149V3.44555C1.57605 2.53207 1.93938 1.65632 2.58527 1.01039C3.23115 0.364458 4.10684 0.00109421 5.02025 0L10.5327 0C11.4461 0.00109421 12.3218 0.364458 12.9677 1.01039C13.6136 1.65632 13.9769 2.53207 13.978 3.44555V9.22167C14.248 9.5248 14.4467 9.88447 14.5596 10.2743C14.6726 10.6642 14.6969 11.0744 14.6308 11.4749C14.5648 11.8754 14.41 12.256 14.1778 12.589C13.9456 12.9219 13.6419 13.1987 13.289 13.3991ZM13.289 11.0258C13.289 10.7532 13.2082 10.4867 13.0567 10.2601C12.9053 10.0334 12.6901 9.85676 12.4382 9.75245C12.1864 9.64813 11.9093 9.62084 11.642 9.67402C11.3747 9.7272 11.1291 9.85846 10.9364 10.0512C10.7436 10.244 10.6124 10.4895 10.5592 10.7569C10.506 11.0242 10.5333 11.3013 10.6376 11.5532C10.7419 11.805 10.9186 12.0203 11.1452 12.1717C11.3718 12.3231 11.6383 12.404 11.9109 12.404C12.2764 12.404 12.6269 12.2588 12.8853 12.0003C13.1438 11.7418 13.289 11.3913 13.289 11.0258Z" />
+  </Svg>
+);
+const PanelCredentialIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path fillRule="evenodd" clipRule="evenodd" fill="#192546" d="M9.99902 2.0498C12.926 2.0498 15.2991 4.42201 15.2993 7.34888C15.2993 8.89568 14.6351 10.2862 13.5781 11.2551L14.7805 16.9863C14.8436 17.2891 14.7269 17.6018 14.4802 17.7883C14.2332 17.9748 13.8999 18.0017 13.6257 17.8579L9.99658 15.9524L6.36987 17.8579C6.09579 18.0017 5.76244 17.9748 5.51538 17.7883C5.26848 17.6018 5.15193 17.2892 5.21509 16.9863L6.41626 11.2539C5.36126 10.2851 4.69995 8.8942 4.69995 7.34888C4.70021 4.42216 7.07229 2.05007 9.99902 2.0498ZM7.12793 15.6521L9.62549 14.3411C9.85809 14.219 10.1362 14.2192 10.3689 14.3411L12.8652 15.6521L12.1401 12.1963C11.4851 12.4861 10.7613 12.6492 9.99902 12.6492C9.23494 12.6491 8.50917 12.4862 7.85303 12.1951L7.12793 15.6521ZM9.99902 3.64893C7.95595 3.64919 6.29934 5.30582 6.29907 7.34888C6.29907 9.39217 7.95579 11.0486 9.99902 11.0488C12.0425 11.0488 13.699 9.39235 13.699 7.34888C13.6987 5.30564 12.0423 3.64893 9.99902 3.64893Z" />
+  </Svg>
+);
+const PanelPostIcon = () => (
+  <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
+    <Path fill="#192546" d="M14.1737 3.2969C14.1737 2.64087 13.5473 2.10935 12.7741 2.10935H4.02452C3.25136 2.10935 2.62493 2.64087 2.62493 3.2969V12.948C2.62493 13.6041 3.25136 14.1355 4.02452 14.1355H12.7741C13.5473 14.1355 14.1737 13.6041 14.1737 12.948V3.2969ZM15.7493 12.948C15.7493 14.342 14.4171 15.4725 12.7741 15.4725H4.02452C2.38155 15.4725 1.04932 14.342 1.04932 12.948V3.2969C1.04932 1.90285 2.38155 0.772461 4.02452 0.772461H12.7741C14.4171 0.772461 15.7493 1.90285 15.7493 3.2969V12.948Z" />
+    <Path fill="#192546" d="M8.8368 10.0524C9.27167 10.0524 9.62456 10.3519 9.62456 10.7209C9.62456 11.0898 9.27167 11.3893 8.8368 11.3893H5.33696C4.90206 11.3893 4.54915 11.0898 4.54915 10.7209C4.54915 10.3519 4.90206 10.0524 5.33696 10.0524H8.8368ZM11.4617 7.45402C11.8966 7.45402 12.2495 7.75345 12.2495 8.12246C12.2495 8.49147 11.8966 8.79095 11.4617 8.79095H5.33696C4.90206 8.79095 4.54915 8.49147 4.54915 8.12246C4.54915 7.75345 4.90206 7.45402 5.33696 7.45402H11.4617ZM11.4617 4.85564C11.8966 4.85564 12.2495 5.15507 12.2495 5.52408C12.2495 5.89309 11.8966 6.19252 11.4617 6.19252H5.33696C4.90206 6.19252 4.54915 5.89309 4.54915 5.52408C4.54915 5.15507 4.90206 4.85564 5.33696 4.85564H11.4617Z" />
+  </Svg>
+);
+
+// Visitor-view empty panel: #F4F7FB row (padding 16, gap 12, radius 10,
+// centred), 44px white round icon, grey caption.
+const PanelDocIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path fill="#192546" d="M11.9998 12.1995C12.4415 12.1996 12.7993 12.5585 12.7993 13.0002C12.7991 13.4418 12.4413 13.7997 11.9998 13.7998H7.99951C7.55785 13.7998 7.20022 13.4418 7.19995 13.0002C7.19995 12.5584 7.55768 12.1995 7.99951 12.1995H11.9998Z" />
+    <Path fill="#192546" d="M11.9998 9.2002C12.4415 9.20033 12.7993 9.55801 12.7993 9.99976C12.7993 10.4415 12.4415 10.7992 11.9998 10.7993H7.99951C7.55768 10.7993 7.19995 10.4416 7.19995 9.99976C7.19995 9.55793 7.55768 9.2002 7.99951 9.2002H11.9998Z" />
+    <Path fillRule="evenodd" clipRule="evenodd" fill="#192546" d="M11.4993 1.7002C11.6501 1.7002 11.7901 1.74369 11.9106 1.81616C11.9219 1.82291 11.9339 1.82839 11.9448 1.83569C11.9882 1.86479 12.0288 1.89777 12.0657 1.93457L15.0649 4.93384C15.1745 5.04346 15.2519 5.18486 15.2834 5.34277C15.2938 5.39429 15.2993 5.44699 15.2993 5.50024V17.4998C15.2993 17.9415 14.9414 18.2992 14.4998 18.2993H5.49951C5.05768 18.2993 4.69995 17.9416 4.69995 17.4998V2.49976C4.69995 2.05793 5.05768 1.7002 5.49951 1.7002H11.4993ZM6.29907 16.7002H13.699V6.2998H11.4993C11.0577 6.29967 10.7 5.94177 10.6997 5.50024V3.29932H6.29907V16.7002ZM12.3 4.69946H12.5686L12.3 4.43091V4.69946Z" />
+  </Svg>
+);
+
+const VisitorEmptyPanel = ({icon, text}: {icon: React.ReactNode; text: string}) => (
+  <View style={s.vePanel}>
+    <View style={s.epIcon}>{icon}</View>
+    <Text style={s.veText}>{text}</Text>
+  </View>
+);
+
+const EmptyPanel = ({icon, title, desc, actionLabel, onAction}: {icon: React.ReactNode; title: string; desc: string; actionLabel?: string; onAction?: () => void}) => (
+  <View style={s.epPanel}>
+    <View style={s.epIcon}>{icon}</View>
+    <View style={s.epText}>
+      <Text style={s.epTitle}>{title}</Text>
+      <Text style={s.epDesc}>{desc}</Text>
+      {actionLabel && onAction ? (
+        <TouchableOpacity style={s.epBtn} onPress={onAction} activeOpacity={0.8}>
+          <PanelPlusIcon />
+          <Text style={s.epBtnText}>{actionLabel}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  </View>
+);
+
+// ─── ProjectProfile · Complete your profile ───────────────────────────────────
+// Own profile only, and only while the profile is completely empty (nothing
+// done beyond joining). Progress is worked out in the app from the data.
+const profileSteps = (profile: any, profileData: any, navigation?: any) => {
+  const basic = profileData?.basic || {};
+  const xmap = parseXprofile(profile?.xprofile);
+  const avatar = basic.avatar_url || profile?.avatar_urls?.full || '';
+  const headline = basic.headline || xmap['job title'] || xmap['field_1097'] || '';
+  const bio = basic.about || xmap['field_1100'] || '';
+  const steps = [
+    {label: 'Join IPM Hub', done: true},
+    {label: 'Add a profile photo', done: isRealAvatar(avatar), go: () => navigation?.navigate('ChangeProfilePhoto')},
+    {label: 'Write your headline', done: !!String(headline).trim(), go: () => navigation?.navigate('EditProfileDetails')},
+    {label: 'Add your first project', done: (profileData?.projects || []).length > 0, go: () => navigation?.navigate('EditProjects', {addNew: true})},
+    {label: 'Write a short intro', done: !!String(bio).trim(), go: () => navigation?.navigate('EditProfileDetails')},
+    {label: 'Add your experience', done: (profileData?.experience || []).length > 0, go: () => navigation?.navigate('EditExperience', {addNew: true})},
+  ];
+  return steps;
+};
+
+// Nothing added yet: only "Join IPM Hub" is done
+const isEmptyProfile = (profile: any, profileData: any): boolean =>
+  profileSteps(profile, profileData).filter(st => st.done).length <= 1;
+
+const CompleteProfileCard = ({profile, profileData, navigation}: any) => {
+  const steps = profileSteps(profile, profileData, navigation);
+  const doneCount = steps.filter(st => st.done).length;
+  if (doneCount > 1) return null;
+  const pct = Math.round((doneCount / steps.length) * 100);
+  return (
+    <View style={s.aboutCard}>
+      <Text style={s.ppCardTitle}>{'Complete your profile'}</Text>
+      <Text style={s.cpCaption}>{'A few small steps help members, mentors and recruiters get to know you.'}</Text>
+      <View style={s.cpProgressHead}>
+        <Text style={s.cpCaption}>{`${doneCount} of ${steps.length} steps done`}</Text>
+        <Text style={s.cpCaption}>{`${pct}%`}</Text>
+      </View>
+      <View style={s.cpTrack}>
+        <View style={[s.cpFill, {width: `${pct}%`}]} />
+      </View>
+      <View style={s.cpSteps}>
+        {steps.map(st => (
+          <TouchableOpacity key={st.label} style={s.cpStep} disabled={st.done || !st.go} onPress={st.go} activeOpacity={0.7}>
+            {st.done ? <StepTickIcon /> : <View style={s.cpCircle} />}
+            <Text style={st.done ? s.cpStepDone : s.cpStepTodo}>{st.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+};
+
+// ─── ProjectProfile · About card + stats bar ──────────────────────────────────
+// 20x20 edit icon (Dark Grey) used on ProjectProfile section headers
+const SectionEditIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path d="M9.27997 12.2202H7.69997V10.6602L15.34 3.04016C15.42 2.96016 15.52 2.92016 15.64 2.92016C15.7466 2.92016 15.84 2.96016 15.92 3.04016L16.9 4.02016C16.98 4.10016 17.02 4.20016 17.02 4.32016C17.02 4.42682 16.98 4.52016 16.9 4.60016L9.27997 12.2202ZM6.45997 10.1402V12.6402C6.45997 12.8668 6.54664 13.0668 6.71997 13.2402C6.87997 13.4002 7.07331 13.4802 7.29997 13.4802H9.79997L17.78 5.48016C18.1133 5.16016 18.28 4.77349 18.28 4.32016C18.28 3.85349 18.1133 3.46016 17.78 3.14016L16.8 2.16016C16.48 1.82682 16.0933 1.66016 15.64 1.66016C15.1733 1.66016 14.7733 1.82682 14.44 2.16016L6.45997 10.1402ZM4.79997 4.94016H8.95997C9.13331 4.94016 9.27997 4.88016 9.39997 4.76016C9.51997 4.62682 9.57997 4.47349 9.57997 4.30016C9.57997 4.12682 9.51997 3.98016 9.39997 3.86016C9.27997 3.74016 9.13331 3.68016 8.95997 3.68016H4.79997C4.22664 3.68016 3.69997 3.82016 3.21997 4.10016C2.73997 4.38016 2.35997 4.76016 2.07997 5.24016C1.79997 5.72016 1.65997 6.24016 1.65997 6.80016V15.1402C1.65997 15.7002 1.79997 16.2202 2.07997 16.7002C2.35997 17.1802 2.73997 17.5602 3.21997 17.8402C3.69997 18.1202 4.22664 18.2602 4.79997 18.2602H13.12C13.6933 18.2602 14.22 18.1202 14.7 17.8402C15.18 17.5602 15.56 17.1802 15.84 16.7002C16.12 16.2202 16.26 15.7002 16.26 15.1402V10.9802C16.26 10.8068 16.2 10.6602 16.08 10.5402C15.9466 10.4202 15.7933 10.3602 15.62 10.3602C15.4466 10.3602 15.3 10.4202 15.18 10.5402C15.06 10.6602 15 10.8068 15 10.9802V15.1402C15 15.6602 14.82 16.1068 14.46 16.4802C14.0866 16.8402 13.64 17.0202 13.12 17.0202H4.79997C4.27997 17.0202 3.83997 16.8402 3.47997 16.4802C3.10664 16.1068 2.91997 15.6602 2.91997 15.1402V6.80016C2.91997 6.29349 3.10664 5.86016 3.47997 5.50016C3.83997 5.12682 4.27997 4.94016 4.79997 4.94016Z" fill="#7C86A1" />
+  </Svg>
+);
+
+// Unique, non-empty values of one or more project fields (string or array).
+const uniqueProjectValues = (projects: any[], keys: string[]): string[] => {
+  const out = new Set<string>();
+  projects.forEach(pr => keys.forEach(k => {
+    const v = pr?.[k];
+    (Array.isArray(v) ? v : [v]).forEach((x: any) => {
+      const t = decodeEntities(String(x ?? '')).trim();
+      if (t) out.add(t.toLowerCase());
+    });
+  }));
+  return [...out];
+};
+
+const ProfileSummary = ({profile, profileData, loading, isOwn, navigation}: any) => {
+  if (loading) return null;
+  const xmap = parseXprofile(profile?.xprofile);
+  const basic = profileData?.basic;
+  const bio = decodeEntities(basic?.about || xmap['field_1100'] || searchXField(xmap, 'about me')).trim();
+  const fullName = decodeEntities(basic?.full_name || profile?.name || '');
+  const firstName = decodeEntities(basic?.first_name || xmap['first name'] || '') || fullName.split(' ')[0] || '';
+
+  // Stats. Projects = entries on the profile. Industries / Approaches =
+  // distinct values across those projects (only if the backend sends them
+  // on member-profile projects[]). Years = since the earliest experience
+  // start year.
+  const projects: any[] = profileData?.projects || [];
+  const industries = uniqueProjectValues(projects, ['industry', 'industries']);
+  const approaches = uniqueProjectValues(projects, ['approach', 'approaches', 'methodology']);
+  const startYears = (profileData?.experience || [])
+    .map((e: any) => parseInt(e?.start_year, 10))
+    .filter((y: number) => y > 1900);
+  const years = startYears.length ? Math.max(0, new Date().getFullYear() - Math.min(...startYears)) : 0;
+  const stats = [
+    {value: String(projects.length), label: projects.length === 1 ? 'Project' : 'Projects'},
+    {value: String(industries.length), label: industries.length === 1 ? 'Industry' : 'Industries'},
+    {value: String(approaches.length), label: approaches.length === 1 ? 'Approach' : 'Approaches'},
+    {value: years >= 20 ? '20+' : String(years), label: years === 1 ? 'Year' : 'Years'},
+  ];
+
+  return (
+    <View style={s.summaryWrap}>
+      {isOwn ? <CompleteProfileCard profile={profile} profileData={profileData} navigation={navigation} /> : null}
+      {(bio || isOwn) ? (
+        <View style={s.aboutCard}>
+          <View style={s.aboutHeader}>
+            <Text style={s.aboutTitle} numberOfLines={1}>{firstName && !isEmptyProfile(profile, profileData) ? `About ${firstName}` : 'About'}</Text>
+            {isOwn ? (
+              <TouchableOpacity onPress={() => navigation?.navigate('EditAbout')} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+                <SectionEditIcon />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          {bio ? (
+            <Text style={s.aboutText} numberOfLines={4} ellipsizeMode="tail">{bio}</Text>
+          ) : (
+            <EmptyPanel
+              icon={<PanelPersonIcon />}
+              title="Write a short intro"
+              desc="Tell members what you work on, what you care about and what you’re looking for. Two or three sentences is plenty."
+              actionLabel="Write your intro"
+              onAction={() => navigation?.navigate('EditAbout')}
+            />
+          )}
+        </View>
+      ) : null}
+
+      {stats.some(st => st.value !== '0') ? (
+      <View style={s.statsShadow}>
+        <LinearGradient
+          colors={['rgba(226,246,255,0.95)', '#FFFFFF']}
+          locations={[0, 0.41]}
+          start={{x: 0, y: 0.5}} end={{x: 1, y: 0.5}}
+          style={s.statsBar}>
+          {stats.map(st => (
+            <View key={st.label} style={s.statBox}>
+              <Text style={s.statValue}>{st.value}</Text>
+              <Text style={s.statLabel}>{st.label}</Text>
+            </View>
+          ))}
+        </LinearGradient>
+      </View>
+      ) : null}
+    </View>
+  );
+};
+
+// ─── ProjectProfile · Specialities card ───────────────────────────────────────
+// White card (padding 16, gap 12, radius 8, shadow); header = H2 title +
+// 32x32 edit button; tags wrap with gap 8, pill padding 8/14, radius 24,
+// #EEF7FC fill, Dark Blue Action M text.
+const SpecialitiesCard = ({profileData, loading, isOwn, navigation}: any) => {
+  if (loading) return null;
+  const specialities: string[] = (profileData?.specialities || [])
+    .map((x: any) => decodeEntities(String(x ?? '')).trim())
+    .filter(Boolean);
+  if (!specialities.length && !isOwn) {
+    return (
+      <View style={s.ppSectionWrap}>
+        <View style={s.ppCard}>
+          <Text style={s.ppCardTitle}>{'Specialities'}</Text>
+          <Text style={s.cpCaption}>{'No specialities added yet.'}</Text>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={s.ppSectionWrap}>
+      <View style={s.ppCard}>
+        <View style={s.ppCardHeader}>
+          <View style={s.ppCardTitleWrap}>
+            <Text style={s.ppCardTitle}>{'Specialities'}</Text>
+          </View>
+          {isOwn ? (
+            <TouchableOpacity style={s.ppEditBtn} onPress={() => navigation?.navigate('EditSpecialities')}>
+              <SectionEditIcon />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        {specialities.length ? (
+          <View style={s.ppTagsRow}>
+            {specialities.map((sp, i) => (
+              <View key={`${sp}-${i}`} style={s.ppTag}>
+                <Text style={s.ppTagText}>{sp}</Text>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <Text style={s.ppEmptyText}>{'Add the areas you specialise in so other PMs can find you.'}</Text>
+        )}
+      </View>
+    </View>
+  );
+};
+
+// 16px Dark Blue tick for the "Add your first project" points
+const SmallTickIcon = () => (
+  <Svg width={16} height={16} viewBox="0 0 16 16" fill="none">
+    <Path fill="#0C4D91" d="M13.5202 4.144C13.4242 4.048 13.3069 4 13.1682 4C13.0296 4 12.9122 4.048 12.8162 4.144L5.83985 11.1198L2.84797 8.1439C2.75197 8.04791 2.63464 7.99991 2.49598 7.99991C2.35732 7.99991 2.23999 8.04791 2.14399 8.1439C2.048 8.2399 2 8.35723 2 8.4959C2 8.63456 2.048 8.75189 2.14399 8.84789L5.48786 12.1918C5.58386 12.2878 5.70119 12.3358 5.83985 12.3358C5.97851 12.3358 6.09584 12.2878 6.19184 12.1918L13.5202 4.84798C13.6162 4.75198 13.6642 4.63465 13.6642 4.49599C13.6642 4.35733 13.6162 4.23999 13.5202 4.144Z" />
+  </Svg>
+);
+
+// ─── ProjectProfile · Project Experience card ─────────────────────────────────
+const SectionPlusIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path d="M10.4198 3.95984C10.4198 3.78651 10.3598 3.63984 10.2398 3.51984C10.1198 3.39984 9.97318 3.33984 9.79984 3.33984C9.62651 3.33984 9.47984 3.39984 9.35984 3.51984C9.22651 3.63984 9.15984 3.78651 9.15984 3.95984V9.15984H3.95984C3.78651 9.15984 3.63984 9.22651 3.51984 9.35984C3.39984 9.47984 3.33984 9.62651 3.33984 9.79984C3.33984 9.97318 3.39984 10.1198 3.51984 10.2398C3.63984 10.3598 3.78651 10.4198 3.95984 10.4198H9.15984V15.6198C9.15984 15.7932 9.22651 15.9398 9.35984 16.0598C9.47984 16.1798 9.62651 16.2398 9.79984 16.2398C9.97318 16.2398 10.1198 16.1798 10.2398 16.0598C10.3598 15.9398 10.4198 15.7932 10.4198 15.6198V10.4198H15.6198C15.7932 10.4198 15.9465 10.3598 16.0798 10.2398C16.1998 10.1198 16.2598 9.97318 16.2598 9.79984C16.2598 9.61318 16.1998 9.45984 16.0798 9.33984C15.9598 9.21984 15.8065 9.15984 15.6198 9.15984H10.4198V3.95984Z" fill="#7C86A1" />
+  </Svg>
+);
+
+const ChevronRightSmall = ({size = 16, color = '#0C4D91'}: {size?: number; color?: string}) => (
+  <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
+    <Path d="M6.14399 11.5197C6.23999 11.6157 6.35732 11.6637 6.49598 11.6637C6.63464 11.6637 6.75197 11.6157 6.84797 11.5197L10.1925 8.19184C10.2885 8.08517 10.3365 7.96784 10.3365 7.83985C10.3365 7.70119 10.2885 7.57853 10.1925 7.47186L6.84797 4.14399C6.75197 4.048 6.63464 4 6.49598 4C6.35732 4 6.23999 4.048 6.14399 4.14399C6.048 4.23999 6 4.35732 6 4.49598C6 4.63464 6.048 4.75197 6.14399 4.84797L9.12054 7.83985L6.14399 10.8157C6.048 10.9117 6 11.0291 6 11.1677C6 11.3064 6.048 11.4237 6.14399 11.5197Z" fill={color} />
+  </Svg>
+);
+
+// Default 48x48 project thumbnail (IPM mark on the navy gradient tile)
+export const ProjectThumbIcon = () => (
+  <Svg width={48} height={48} viewBox="0 0 48 48" fill="none">
+    <Defs>
+      <SvgLinearGradient id="ppThumbGrad" x1="2.34" y1="5.07" x2="41.37" y2="36.29" gradientUnits="userSpaceOnUse">
+        <Stop stopColor="#0A3D7A" />
+        <Stop offset="0.5" stopColor="#084D92" />
+        <Stop offset="1" stopColor="#0B2A55" />
+      </SvgLinearGradient>
+    </Defs>
+    <Path d="M38 0H10C4.47715 0 0 4.47715 0 10V38C0 43.5228 4.47715 48 10 48H38C43.5228 48 48 43.5228 48 38V10C48 4.47715 43.5228 0 38 0Z" fill="url(#ppThumbGrad)" />
+    <Path d="M24 37.0296C31.1796 37.0296 36.9999 31.1966 36.9999 24.0011C36.9999 16.8057 31.1796 10.9727 24 10.9727C16.8203 10.9727 11 16.8057 11 24.0011C11 31.1966 16.8203 37.0296 24 37.0296Z" fill="white" />
+    <Path d="M36.896 23.9131C36.8364 23.849 31.1229 17.8125 24.8494 17.1871C24.7866 17.1795 24.6176 17.16 24.4702 17.1502C24.2644 17.1372 24.0564 17.1339 23.999 17.1328C23.9524 17.1339 23.8538 17.1328 23.817 17.1328C20.5529 17.1328 17.2661 18.9818 15.0832 20.5322C12.7356 22.2009 11.1215 23.8946 11.1074 23.9109C10.9644 24.0607 10.9644 24.2963 11.1063 24.445C11.1215 24.4613 12.7356 26.155 15.0832 27.8227C19.0384 30.6325 22.0154 31.222 23.817 31.222C23.8928 31.2209 23.9773 31.222 24.0001 31.222C24.285 31.222 24.5656 31.2025 24.8429 31.1699C31.1186 30.5489 36.8353 24.508 36.896 24.444C37.0347 24.2952 37.0347 24.0618 36.896 23.9131ZM24.0001 17.8874C25.585 17.8874 27.0312 18.4769 28.1362 19.4486L23.9947 23.608L19.8628 19.4497C20.9678 18.478 22.4152 17.8874 24.0001 17.8874ZM15.5349 27.1919C13.7962 25.9574 12.4583 24.6948 11.934 24.178C12.4583 23.6612 13.7962 22.3985 15.5349 21.164C16.888 20.2032 18.1154 19.5138 19.2128 19.0241C17.6875 20.6462 16.9714 22.3301 16.9714 24.1791C16.9714 25.3 17.25 26.35 17.7222 27.3395C18.3 28.4 18.75 28.9 19.2096 29.3264C17.8229 28.7054 16.5533 27.9128 15.5339 27.1886L15.5349 27.1919ZM17.7233 24.178C17.7233 22.5874 18.3137 21.1358 19.2843 20.0284L23.5126 24.2844L21.2647 29.8421C19.1684 28.8237 17.7222 26.6707 17.7222 24.178H17.7233ZM24.0001 30.4686C23.3089 30.4686 22.6448 30.3546 22.023 30.1483L24.3402 24.419L28.7147 20.0262C29.6865 21.1336 30.278 22.5863 30.278 24.178C30.278 27.6522 27.4678 30.4686 24.0012 30.4686H24.0001ZM28.8848 29.2352C30.2054 27.9541 31.0287 26.1605 31.0287 24.178C31.0287 22.1955 30.2054 20.4019 28.8848 19.1207C32.3926 20.6972 35.2309 23.3507 36.0683 24.178C35.2309 25.0064 32.3926 27.6587 28.8848 29.2352Z" fill="#084D92" />
+  </Svg>
+);
+
+// First non-empty string among a project's candidate fields
+const pickField = (p: any, keys: string[]): string => {
+  for (const k of keys) {
+    const v = p?.[k];
+    const t = decodeEntities(String((Array.isArray(v) ? v[0] : v) ?? '')).trim();
+    if (t) return t;
+  }
+  return '';
+};
+
+const PROJECTS_PREVIEW = 3;
+
+// Card: same shell as Specialities. Rows: padding 12/0, gap 12, 1px
+// #F8F9FE bottom border; 48px thumb; H4 title (2 lines), H5 role ·
+// organisation (2 lines), caption meta "year · approach · industry" (1 line),
+// caption description; 16px chevron. "Show all (N)" past 3 projects.
+// `full`: the "Project Experience" screen (Show all) — every project, no
+// Show all link. Otherwise the profile card shows the first 3 and Show all
+// opens that screen.
+export const ProjectExperienceCard = ({profileData, loading, isOwn, navigation, userId, full}: any) => {
+  const [expanded, setExpanded] = useState(false);
+  const [opening, setOpening] = useState<number | null>(null);
+  if (loading) return null;
+  const projects: any[] = profileData?.projects || [];
+  if (!projects.length && !isOwn) {
+    // Visitor · no projects
+    const who = decodeEntities(profileData?.basic?.full_name || '') || 'this member';
+    return (
+      <View style={s.ppSectionWrap}>
+        <View style={s.ppCard}>
+          <Text style={s.ppCardTitle}>{'Project Experience'}</Text>
+          <View style={[s.epPanel, {alignItems: 'center'}]}>
+            <View style={s.epIcon}><PanelDocIcon /></View>
+            <View style={s.epText}>
+              <Text style={s.epTitle}>{'No projects yet'}</Text>
+              <Text style={s.epDesc}>{`Projects shared by ${who} will appear here.`}</Text>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  }
+  const shown = expanded || full ? projects : projects.slice(0, PROJECTS_PREVIEW);
+
+  // member-profile projects[] carries `slot`, so {uid}-{slot} is the PM
+  // Directory key; fall back to a name lookup for older data without it.
+  const openProject = async (p: any, index: number) => {
+    if (opening != null || !userId) return;
+    if (p?.slot != null && p.slot !== '') {
+      navigation?.push('PMProjectDetail', {projectKey: `${userId}-${p.slot}`});
+      return;
+    }
+    setOpening(index);
+    try {
+      const name = String(p?.name || '').trim();
+      const res = await getPMDirectory({filters: {member: String(userId), project: name}});
+      const norm = (v: string) => v.trim().toLowerCase();
+      const listing = res.items.find(i => i.uid === Number(userId) && norm(i.project) === norm(name)) ?? res.items[0];
+      if (listing) navigation?.push('PMProjectDetail', {listing});
+      else Alert.alert('Project not found', 'This project isn’t in the PM Directory yet.');
+    } catch (e: any) {
+      Alert.alert('Could not open project', e?.message || 'Please try again.');
+    } finally {
+      setOpening(null);
+    }
+  };
+
+  return (
+    <View style={s.ppSectionWrap}>
+      <View style={s.ppCard}>
+        <View style={s.ppCardHeader}>
+          <View style={s.ppCardTitleWrap}>
+            <Text style={s.ppCardTitle}>{'Project Experience'}</Text>
+            {!projects.length ? <Text style={s.ppCardCount}>{'Nothing added yet'}</Text> : null}
+          </View>
+          {isOwn && projects.length ? (
+            <>
+              <TouchableOpacity style={s.ppEditBtn} onPress={() => navigation?.navigate('EditProjects', {addNew: true})}>
+                <SectionPlusIcon />
+              </TouchableOpacity>
+              <TouchableOpacity style={s.ppEditBtn} onPress={() => navigation?.navigate('EditProjectsList')}>
+                <SectionEditIcon />
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
+
+        {projects.length ? (
+          <View style={s.ppList}>
+            {shown.map((p, i) => {
+              const title = decodeEntities(p?.name || '');
+              const roleOrg = [decodeEntities(p?.role || ''), decodeEntities(p?.organisation || '')].filter(Boolean).join(' · ');
+              const year = String(p?.start_year || p?.end_year || '').trim();
+              const meta = [year, pickField(p, ['approach', 'approaches', 'methodology']), pickField(p, ['industry', 'industries'])].filter(Boolean).join(' · ');
+              const desc = decodeEntities(String(p?.description || '').replace(/<[^>]*>/g, '')).trim();
+              return (
+                <TouchableOpacity
+                  key={`${p?.slot ?? i}-${title}`}
+                  style={[s.ppProjectRow, opening === i && {opacity: 0.6}]}
+                  activeOpacity={0.7}
+                  disabled={opening != null}
+                  onPress={() => openProject(p, i)}>
+                  {p?.image_url
+                    ? <Image source={{uri: p.image_url}} style={s.ppProjectThumb} />
+                    : <ProjectThumbIcon />}
+                  <View style={s.ppProjectText}>
+                    {title ? <Text style={s.ppProjectTitle} numberOfLines={2} ellipsizeMode="tail">{title}</Text> : null}
+                    {roleOrg ? <Text style={s.ppProjectRole} numberOfLines={2} ellipsizeMode="tail">{roleOrg}</Text> : null}
+                    {meta ? <Text style={s.ppProjectMeta} numberOfLines={1} ellipsizeMode="tail">{meta}</Text> : null}
+                    {desc ? <Text style={s.ppProjectMeta} numberOfLines={2} ellipsizeMode="tail">{desc}</Text> : null}
+                  </View>
+                  <ChevronRightSmall />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ) : (
+          <View style={s.fpBox}>
+            <Text style={s.ppCardTitle}>{'Add your first project'}</Text>
+            <Text style={s.fpBody}>{'Add a project you’ve led or been part of. It appears in your Project Experience, newest first, and in the PMDirectory, so members and employers can see the work behind your experience.'}</Text>
+            <View style={s.fpPoints}>
+              {['Takes about five minutes', 'You decide what’s shared, budgets and clients included', 'Listed newest first, like your Experience'].map(t => (
+                <View key={t} style={s.fpPoint}>
+                  <SmallTickIcon />
+                  <Text style={s.fpPointText}>{t}</Text>
+                </View>
+              ))}
+            </View>
+            <View style={s.fpBtnRow}>
+              <TouchableOpacity style={s.fpAddBtn} activeOpacity={0.85} onPress={() => navigation?.navigate('EditProjects', {addNew: true})}>
+                <Text style={s.fpAddText}>{'Add project'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={s.fpBrowseBtn} activeOpacity={0.85} onPress={() => navigation?.navigate('PMDirectory')}>
+                <Text style={s.fpBrowseText} numberOfLines={1}>{'Browse PMDirectory'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
+        {!full && projects.length > PROJECTS_PREVIEW ? (
+          <TouchableOpacity
+            style={s.ppShowAll}
+            onPress={() => navigation?.push('ProjectExperienceList', {userId, isOwn})}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <View style={s.ppShowAllRow}>
+              <Text style={s.ppShowAllText}>{`Show all (${projects.length})`}</Text>
+              <ChevronRightSmall size={12} color="#46B0E3" />
+            </View>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+};
+
+// Sticky overlay heights: compact name bar + chip bar (8 + 6 + 32 + 6 + 8)
+const COMPACT_HEADER_H = 56;
+const STICKY_CHIPBAR_H = 60;
+const STICKY_TOTAL_H = COMPACT_HEADER_H + STICKY_CHIPBAR_H;
+
+// ─── ProjectProfile · Work Experience + Education cards ──────────────────────
+export const BriefcaseIcon = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path fillRule="evenodd" clipRule="evenodd" fill="#192546" d="M14.3989 3.24023C14.9717 3.24023 15.5217 3.46786 15.9268 3.87305C16.3315 4.27798 16.5595 4.82672 16.5596 5.39941V6.24023H19.1992C20.7234 6.24023 21.959 7.47568 21.959 9V18C21.9588 19.5241 20.7234 20.7598 19.1992 20.7598H4.7998C3.27558 20.7598 2.0402 19.5241 2.04004 18V9C2.04004 7.4757 3.2755 6.24023 4.7998 6.24023H7.43945V5.39941C7.43953 4.82676 7.66747 4.27801 8.07227 3.87305C8.47734 3.46797 9.02723 3.24023 9.6001 3.24023H14.3989ZM3.95898 13.5601V18C3.95914 18.4637 4.33601 18.8394 4.7998 18.8394H19.1992C19.663 18.8394 20.0399 18.4637 20.04 18V13.5601H3.95898ZM4.7998 8.15918C4.33589 8.15918 3.95898 8.53608 3.95898 9V11.6396H20.04V9C20.04 8.5361 19.6631 8.15918 19.1992 8.15918H4.7998ZM9.6001 5.15918C9.53667 5.15918 9.47515 5.18476 9.43018 5.22949C9.38522 5.27446 9.35994 5.33589 9.35986 5.39941V6.24023H14.6392V5.39941C14.6391 5.33591 14.6138 5.27449 14.5688 5.22949C14.524 5.18483 14.4624 5.15918 14.3989 5.15918H9.6001Z" />
+  </Svg>
+);
+
+export const GradCapIcon = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path fillRule="evenodd" clipRule="evenodd" fill="#192546" d="M11.6733 4.49716C11.919 4.40837 12.1926 4.42284 12.4292 4.54111L22.0283 9.3414C22.3535 9.504 22.56 9.83622 22.5601 10.1998C22.5601 10.2254 22.5562 10.2507 22.5542 10.276V15.0001C22.5536 15.5298 22.1245 15.9595 21.5947 15.9596C21.0649 15.9596 20.6358 15.5298 20.6353 15.0001V11.754L18.3545 12.8951V16.1998C18.3543 16.4409 18.2631 16.6745 18.0996 16.8517C16.4878 18.5973 14.4357 19.5602 11.9941 19.5602C9.55264 19.56 7.50047 18.5975 5.88867 16.8517C5.72515 16.6745 5.63544 16.4409 5.63525 16.1998V12.8907L1.97021 11.0582C1.6451 10.8956 1.44005 10.5633 1.43994 10.1998C1.43998 9.83627 1.64508 9.50402 1.97021 9.3414L11.5708 4.54111L11.6733 4.49716ZM7.5542 15.8102C8.77336 17.0125 10.2399 17.6396 11.9941 17.6397C13.748 17.6397 15.215 17.0133 16.4341 15.8116V13.8546L12.4292 15.8585C12.1592 15.9935 11.8409 15.9933 11.5708 15.8585L7.5542 13.8502V15.8102ZM4.54541 10.1983L11.9985 13.9249L19.4531 10.1983L11.9985 6.47177L4.54541 10.1983Z" />
+  </Svg>
+);
+
+// 48px #EEF7FC tile (radius 8) with a 24px icon, or the entry's own logo
+// The icon is always drawn; a logo is laid over it only once it has loaded,
+// so a broken or empty logo URL still shows the icon.
+const EntryIconTile = ({logoUrl, icon}: {logoUrl?: string; icon: React.ReactNode}) => {
+  const [logoOk, setLogoOk] = useState(false);
+  // The backend sends its own default icon (…/experience_icon.svg,
+  // …/education_icon.svg) when there's no logo; RN can't draw SVG URLs, so
+  // any .svg counts as "no logo" and our own icon shows.
+  const raw = typeof logoUrl === 'string' ? logoUrl.trim() : '';
+  const url = /^https?:\/\//i.test(raw) && !/\.svg(\?|$)/i.test(raw) ? raw : '';
+  return (
+    <View style={s.entryTile}>
+      {!logoOk ? icon : null}
+      {url ? (
+        <Image
+          source={{uri: url}}
+          style={[s.entryTileImg, !logoOk && {opacity: 0}]}
+          resizeMode="cover"
+          onLoad={() => setLogoOk(true)}
+          onError={() => setLogoOk(false)}
+        />
+      ) : null}
+    </View>
+  );
+};
+
+// "2022 – Present" / "2018" from start/end years
+const yearRange = (start?: any, end?: any, current?: boolean): string => {
+  const a = String(start ?? '').trim();
+  const b = current ? 'Present' : String(end ?? '').trim();
+  if (a && b && a !== b) return `${a} – ${b}`;
+  return a || b;
+};
+
+// Shared shell for the list sections (Work Experience, Education): H2
+// title, + / edit for the owner, rows, "Show all (N)" past 3 entries.
+const EntryListCard = ({title, count, isOwn, onAdd, onEdit, emptyText, emptyPanel, children, expanded, onToggle, full}: any) => (
+  <View style={s.ppSectionWrap}>
+    <View style={s.ppCard}>
+      <View style={s.ppCardHeader}>
+        <View style={s.ppCardTitleWrap}>
+          <Text style={s.ppCardTitle}>{title}</Text>
+        </View>
+        {isOwn && (count || !emptyPanel) ? (
+          <>
+            <TouchableOpacity style={s.ppEditBtn} onPress={onAdd}><SectionPlusIcon /></TouchableOpacity>
+            <TouchableOpacity style={s.ppEditBtn} onPress={onEdit}><SectionEditIcon /></TouchableOpacity>
+          </>
+        ) : null}
+      </View>
+      {count ? <View style={s.ppList}>{children}</View> : (emptyPanel || <Text style={s.ppEmptyText}>{emptyText}</Text>)}
+      {!full && count > PROJECTS_PREVIEW ? (
+        <TouchableOpacity style={s.ppShowAll} onPress={onToggle} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+          <View style={s.ppShowAllRow}>
+            <Text style={s.ppShowAllText}>{expanded ? 'Show less' : `Show all (${count})`}</Text>
+            <View style={expanded ? {transform: [{rotate: '-90deg'}]} : undefined}>
+              <ChevronRightSmall size={12} color="#46B0E3" />
+            </View>
+          </View>
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  </View>
+);
+
+export const WorkExperienceCard = ({profileData, loading, isOwn, navigation, userId, full}: any) => {
+  const expanded = false;
+  if (loading) return null;
+  const items: any[] = profileData?.experience || [];
+  if (!items.length && !isOwn) return null;
+  const shown = full ? items : items.slice(0, PROJECTS_PREVIEW);
+  return (
+    <EntryListCard
+      title="Work Experience" count={items.length} isOwn={isOwn}
+      onAdd={() => navigation?.navigate('EditExperience', {addNew: true})}
+      onEdit={() => navigation?.navigate('EditExperienceList')}
+      emptyText="Add the roles you’ve held."
+      emptyPanel={<EmptyPanel icon={<PanelExperienceIcon />} title="Add your experience" desc="Share the roles that shaped you, from your first project to where you are today." actionLabel="Add experience" onAction={() => navigation?.navigate('EditExperience', {addNew: true})} />}
+      full={full}
+      expanded={expanded} onToggle={() => navigation?.push('WorkExperienceList', {userId, isOwn})}>
+      {shown.map((e: any, i: number) => {
+        const title = decodeEntities(e?.job_title || '');
+        const sub = [decodeEntities(e?.company || ''), decodeEntities(e?.employment_type || '')].filter(Boolean).join(' · ');
+        const meta = [yearRange(e?.start_year, e?.end_year, !!e?.currently_working), decodeEntities(e?.location || '')].filter(Boolean).join(' · ');
+        const desc = decodeEntities(String(e?.description || '').replace(/<[^>]*>/g, '')).trim();
+        return (
+          <View key={`${title}-${i}`} style={s.ppProjectRow}>
+            <EntryIconTile logoUrl={e?.company_logo_url} icon={<BriefcaseIcon />} />
+            <View style={s.ppProjectText}>
+              <View style={s.entryTitleRow}>
+                {title ? <Text style={s.entryTitle} numberOfLines={2} ellipsizeMode="tail">{title}</Text> : null}
+                {e?.currently_working ? (
+                  <View style={s.currentRole}>
+                    <View style={s.currentRoleDot} />
+                    <Text style={s.currentRoleText}>{'Current role'}</Text>
+                  </View>
+                ) : null}
+              </View>
+              {sub ? <Text style={s.ppProjectRole} numberOfLines={2} ellipsizeMode="tail">{sub}</Text> : null}
+              {meta ? <Text style={s.ppProjectMeta} numberOfLines={1} ellipsizeMode="tail">{meta}</Text> : null}
+              {desc ? <Text style={s.entryDesc} numberOfLines={3} ellipsizeMode="tail">{desc}</Text> : null}
+            </View>
+          </View>
+        );
+      })}
+    </EntryListCard>
+  );
+};
+
+export const EducationCard = ({profileData, loading, isOwn, navigation, userId, full}: any) => {
+  const expanded = false;
+  if (loading) return null;
+  const items: any[] = profileData?.education || [];
+  if (!items.length && !isOwn) return null;
+  const shown = full ? items : items.slice(0, PROJECTS_PREVIEW);
+  return (
+    <EntryListCard
+      title="Education" count={items.length} isOwn={isOwn}
+      onAdd={() => navigation?.navigate('EditEducation', {addNew: true})}
+      onEdit={() => navigation?.navigate('EditEducationList')}
+      emptyText="Add your education."
+      emptyPanel={<EmptyPanel icon={<PanelEducationIcon />} title="Add your education" desc="Degrees, diplomas and certificates help mentors and recruiters understand your background." actionLabel="Add education" onAction={() => navigation?.navigate('EditEducation', {addNew: true})} />}
+      full={full}
+      expanded={expanded} onToggle={() => navigation?.push('WorkExperienceList', {userId, isOwn})}>
+      {shown.map((ed: any, i: number) => {
+        const title = decodeEntities(ed?.institution_name || '');
+        const sub = decodeEntities([ed?.degree, ed?.field_of_study].filter(Boolean).join(', '));
+        const years = yearRange(ed?.start_year, ed?.end_year, !!ed?.currently_studying);
+        return (
+          <View key={`${title}-${i}`} style={s.ppProjectRow}>
+            <EntryIconTile logoUrl={ed?.institution_logo_url} icon={<GradCapIcon />} />
+            <View style={s.ppProjectText}>
+              {title ? <Text style={s.entryTitle} numberOfLines={2} ellipsizeMode="tail">{title}</Text> : null}
+              {sub ? <Text style={s.entrySub} numberOfLines={2} ellipsizeMode="tail">{sub}</Text> : null}
+              {years ? <Text style={s.ppProjectMeta} numberOfLines={1}>{years}</Text> : null}
+            </View>
+          </View>
+        );
+      })}
+    </EntryListCard>
+  );
+};
+
+// ─── ProjectProfile · Credentials card ────────────────────────────────────────
+export const CredentialIcon = () => (
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path fillRule="evenodd" clipRule="evenodd" fill="#192546" d="M11.999 2.45996C15.5114 2.45996 18.3591 5.30661 18.3594 8.81885C18.3594 10.675 17.5623 12.3436 16.2939 13.5063L17.7368 20.3838C17.8125 20.7471 17.6725 21.1224 17.3765 21.3462C17.08 21.57 16.68 21.6022 16.3511 21.4297L11.9961 19.1431L7.64404 21.4297C7.31514 21.6023 6.91512 21.5699 6.61865 21.3462C6.32237 21.1223 6.18252 20.7472 6.2583 20.3838L7.69971 13.5049C6.43371 12.3423 5.64014 10.6732 5.64014 8.81885C5.64045 5.30679 8.48695 2.46028 11.999 2.45996ZM8.55371 18.7827L11.5508 17.2095C11.8299 17.063 12.1637 17.0632 12.4429 17.2095L15.4385 18.7827L14.5684 14.6357C13.7823 14.9835 12.9138 15.1792 11.999 15.1792C11.0821 15.1791 10.2112 14.9836 9.42383 14.6343L8.55371 18.7827ZM11.999 4.37891C9.54734 4.37922 7.5594 6.36717 7.55908 8.81885C7.55908 11.2708 9.54714 13.2585 11.999 13.2588C14.4511 13.2588 16.439 11.271 16.439 8.81885C16.4386 6.36697 14.451 4.37891 11.999 4.37891Z" />
+  </Svg>
+);
+
+// Same list style as Work/Education. The credential still comes from the
+// member's xProfile (group 7 fields, first entry) — not in member-profile yet.
+const fmtIssued = (raw: string) => {
+  if (!raw) return '';
+  const d = new Date(raw);
+  return !isNaN(d.getTime()) ? d.toLocaleDateString('en-GB', {month: 'short', year: 'numeric'}) : raw;
+};
+const CredentialsCard = ({profile, profileData, loading, isOwn, navigation}: any) => {
+  if (loading) return null;
+  // member-profile.credentials[] (new) — visible to visitors too. The old
+  // xProfile read below stays as the fallback for older data.
+  const apiCreds: any[] = Array.isArray(profileData?.credentials) ? profileData.credentials : [];
+  if (apiCreds.length) {
+    const list = apiCreds.map((c: any) => {
+      const issuedRaw = c.issue_date || c.issued || [c.issue_month, c.issue_year].filter(Boolean).join(' ');
+      const issued = fmtIssued(decodeEntities(String(issuedRaw || '')));
+      return {
+        name: decodeEntities(c.name || c.credential_name || c.title || ''),
+        org: decodeEntities(c.organisation || c.organization || c.issuer || ''),
+        location: [decodeEntities(c.country || c.location || ''), issued ? `Issued ${issued}` : ''].filter(Boolean).join(' · '),
+        logo: c.image_url || c.image || c.logo || '',
+      };
+    }).filter(c => c.name);
+    return (
+      <EntryListCard
+        title="Credentials" count={list.length} isOwn={isOwn}
+        onAdd={() => navigation?.navigate('EditCredential', {addNew: true})}
+        onEdit={() => navigation?.navigate('EditCredentialList')}
+        emptyText="Add your professional credentials.">
+        {list.map((c, i) => (
+          <View key={`${c.name}-${i}`} style={s.ppProjectRow}>
+            <EntryIconTile logoUrl={c.logo} icon={<CredentialIcon />} />
+            <View style={s.ppProjectText}>
+              <Text style={s.entryTitle} numberOfLines={2} ellipsizeMode="tail">{c.name}</Text>
+              {c.org ? <Text style={s.entrySub} numberOfLines={2} ellipsizeMode="tail">{c.org}</Text> : null}
+              {c.location ? <Text style={s.ppProjectMeta} numberOfLines={1}>{c.location}</Text> : null}
+            </View>
+          </View>
+        ))}
+      </EntryListCard>
+    );
+  }
+  const map = parseXprofile(profile?.xprofile);
+  const name = decodeEntities(map['field_1193'] || searchXField(map, 'certificate name'));
+  const org = decodeEntities(map['field_1198'] || searchXField(map, 'organisation name'));
+  const place = decodeEntities(map['field_1203'] || searchXField(map, 'location'));
+  const issuedRaw = decodeEntities(searchXField(map, 'issue date', 'date issued', 'issued') || '');
+  const issuedDate = issuedRaw ? new Date(issuedRaw) : null;
+  const issued = issuedRaw
+    ? (issuedDate && !isNaN(issuedDate.getTime())
+        ? issuedDate.toLocaleDateString('en-GB', {month: 'short', year: 'numeric'})
+        : issuedRaw)
+    : '';
+  const location = [place, issued ? `Issued ${issued}` : ''].filter(Boolean).join(' · ');
+  const items = name ? [{name, org, location}] : [];
+  if (!items.length && !isOwn) return null;
+  return (
+    <EntryListCard
+      title="Credentials" count={items.length} isOwn={isOwn}
+      onAdd={() => navigation?.navigate('EditCredential', {addNew: true})}
+      onEdit={() => navigation?.navigate('EditCredentialList')}
+      emptyText="Add your professional credentials."
+      emptyPanel={<EmptyPanel icon={<PanelCredentialIcon />} title="Add your credentials" desc="Show the certifications and qualifications you’ve earned." actionLabel="Add credentials" onAction={() => navigation?.navigate('EditCredential', {addNew: true})} />}>
+      {items.map((c, i) => (
+        <View key={`${c.name}-${i}`} style={s.ppProjectRow}>
+          <EntryIconTile icon={<CredentialIcon />} />
+          <View style={s.ppProjectText}>
+            <Text style={s.entryTitle} numberOfLines={2} ellipsizeMode="tail">{c.name}</Text>
+            {c.org ? <Text style={s.entrySub} numberOfLines={2} ellipsizeMode="tail">{c.org}</Text> : null}
+            {c.location ? <Text style={s.ppProjectMeta} numberOfLines={1}>{c.location}</Text> : null}
+          </View>
+        </View>
+      ))}
+    </EntryListCard>
+  );
+};
+
+// ─── ProjectProfile · Mentorship card ─────────────────────────────────────────
+const MtClockIcon = () => (
+  <Svg width={14} height={14} viewBox="0 0 14 14" fill="none">
+    <Path fill="#0C4D91" d="M7 1.75C7.952 1.75 8.83448 1.98787 9.64648 2.46387C10.4397 2.93052 11.0695 3.56124 11.5361 4.35449C12.012 5.16637 12.25 6.04818 12.25 7C12.25 7.952 12.0121 8.83448 11.5361 9.64648C11.0695 10.4396 10.4396 11.0695 9.64648 11.5361C8.83448 12.0121 7.952 12.25 7 12.25C6.048 12.25 5.16552 12.0121 4.35352 11.5361C3.56042 11.0695 2.93045 10.4396 2.46387 9.64648C1.98787 8.83448 1.75 7.952 1.75 7C1.75002 6.04818 1.98802 5.16637 2.46387 4.35449C2.93048 3.56124 3.5603 2.93052 4.35352 2.46387C5.16552 1.98787 6.048 1.75 7 1.75ZM7 2.61816C6.20676 2.61816 5.46935 2.81849 4.78809 3.21973C4.13475 3.60239 3.61173 4.12542 3.21973 4.78809C2.82778 5.46936 2.63186 6.20675 2.63184 7C2.63184 7.79323 2.82783 8.53066 3.21973 9.21191C3.61173 9.86525 4.13475 10.3883 4.78809 10.7803C5.46938 11.1722 6.20672 11.3682 7 11.3682C7.79328 11.3682 8.53062 11.1722 9.21191 10.7803C9.87458 10.3883 10.3976 9.86525 10.7803 9.21191C11.1815 8.53066 11.3818 7.79323 11.3818 7C11.3818 6.20675 11.1815 5.46936 10.7803 4.78809C10.3976 4.12542 9.87458 3.60239 9.21191 3.21973C8.53065 2.81849 7.79324 2.61816 7 2.61816ZM7 4.5918C7.12116 4.5918 7.22368 4.63402 7.30762 4.71777C7.39162 4.80177 7.43359 4.90503 7.43359 5.02637V7.13965H8.97363C9.09497 7.13965 9.19823 7.18694 9.28223 7.28027C9.36605 7.36419 9.40815 7.46675 9.4082 7.58789C9.4082 7.70922 9.36623 7.81248 9.28223 7.89648C9.19824 7.98044 9.09493 8.02246 8.97363 8.02246H7C6.87885 8.02246 6.77631 7.98023 6.69238 7.89648C6.60838 7.81248 6.56641 7.70922 6.56641 7.58789V5.02637C6.56641 4.90503 6.60838 4.80177 6.69238 4.71777C6.77632 4.63402 6.87884 4.5918 7 4.5918Z" />
+  </Svg>
+);
+const MtGlobeIcon = () => (
+  <Svg width={14} height={14} viewBox="0 0 14 14" fill="none">
+    <Path d="M12.5418 7.00016C12.5418 10.0607 10.0607 12.5418 7.00016 12.5418C3.93958 12.5418 1.4585 10.0607 1.4585 7.00016C1.4585 3.93958 3.93958 1.4585 7.00016 1.4585C10.0607 1.4585 12.5418 3.93958 12.5418 7.00016Z" strokeWidth={0.875} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+    <Path d="M7.0011 1.4585C5.48441 2.97516 4.72607 4.84183 4.72607 7.00016C4.72607 9.1585 5.48441 11.0252 7.0011 12.5418C8.51776 11.0252 9.2761 9.1585 9.2761 7.00016C9.2761 4.84183 8.51776 2.97516 7.0011 1.4585Z" strokeWidth={0.875} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+    <Path d="M1.4585 7H12.5418" strokeWidth={0.875} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+  </Svg>
+);
+const MtCommentIcon = () => (
+  <Svg width={14} height={14} viewBox="0 0 14 14" fill="none">
+    <Path fill="#192546" d="M12.5438 6.39789C12.5625 5.66056 12.3945 4.97922 12.0398 4.35389C11.7038 3.73789 11.2325 3.24789 10.6258 2.88389C10.0098 2.51989 9.33784 2.33789 8.60984 2.33789H5.23583C4.5825 2.33789 3.96183 2.48722 3.37383 2.78589C2.78583 3.07522 2.3005 3.47189 1.91783 3.97589C1.52583 4.50789 1.28783 5.10056 1.20383 5.75389C1.1105 6.45389 1.1945 7.12122 1.45583 7.75589C1.70783 8.36256 2.0905 8.88056 2.60383 9.30989C3.11717 9.72989 3.7005 10.0052 4.35383 10.1359V11.2419C4.35383 11.4472 4.4285 11.6199 4.57783 11.7599C4.71783 11.8999 4.88583 11.9746 5.08183 11.9839C5.27783 11.9839 5.4505 11.9092 5.59983 11.7599L6.18783 11.1579L7.13983 10.2059H8.45583C9.15584 10.2059 9.8185 10.0379 10.4438 9.70189C11.0598 9.36589 11.5545 8.91322 11.9278 8.34389C12.3198 7.75589 12.5252 7.10722 12.5438 6.39789ZM8.60984 3.20589C9.17917 3.20589 9.70183 3.35056 10.1778 3.63989C10.6445 3.91989 11.0132 4.30256 11.2838 4.78789C11.5545 5.27322 11.6805 5.80056 11.6618 6.36989C11.6525 6.91122 11.4985 7.41056 11.1998 7.86789C10.9012 8.31589 10.5092 8.67522 10.0238 8.94589C9.5385 9.20722 9.01583 9.33789 8.45583 9.33789H6.95783C6.8365 9.33789 6.73383 9.37989 6.64983 9.46389C6.34183 9.78122 5.97783 10.1452 5.55783 10.5559L5.22183 10.8919V9.75789C5.22183 9.64589 5.1845 9.54789 5.10983 9.46389C5.03517 9.37989 4.94183 9.33322 4.82983 9.32389C4.26983 9.27722 3.76583 9.09056 3.31783 8.76389C2.86983 8.43722 2.53383 8.02189 2.30983 7.51789C2.0765 6.99522 1.99717 6.44456 2.07183 5.86589C2.12783 5.37122 2.30983 4.92322 2.61783 4.52189C2.9165 4.11122 3.29917 3.78922 3.76583 3.55589C4.22317 3.32256 4.71317 3.20589 5.23583 3.20589H8.60984Z" />
+  </Svg>
+);
+const MtVideoIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path d="M13.3335 10.8337L17.6668 13.7503C17.7252 13.8003 17.8002 13.8253 17.8835 13.8337C17.9585 13.842 18.0335 13.8253 18.1002 13.792C18.1752 13.7587 18.2335 13.7003 18.2752 13.6337C18.3085 13.567 18.3335 13.492 18.3335 13.417V6.58366C18.3335 6.50866 18.3168 6.44199 18.2752 6.37533C18.2418 6.31699 18.1835 6.25866 18.1252 6.22533C18.0585 6.19199 17.9918 6.16699 17.9168 6.16699C17.8418 6.16699 17.7752 6.19199 17.7085 6.22533L13.3335 8.75033" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+    <Path d="M3.33317 5H11.6665C12.587 5 13.3332 5.74619 13.3332 6.66667V13.3333C13.3332 14.2538 12.587 15 11.6665 15H3.33317C2.4127 15 1.6665 14.2538 1.6665 13.3333V6.66667C1.6665 5.74619 2.4127 5 3.33317 5Z" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+  </Svg>
+);
+const MtCompassIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path d="M17.9168 9.99967C17.9168 14.3719 14.3724 17.9163 10.0002 17.9163C5.6279 17.9163 2.0835 14.3719 2.0835 9.99967C2.0835 5.62742 5.6279 2.08301 10.0002 2.08301C14.3724 2.08301 17.9168 5.62742 17.9168 9.99967Z" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+    <Path d="M13.1668 6.83301L11.5835 11.583L6.8335 13.1663L8.41683 8.41634L13.1668 6.83301Z" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+  </Svg>
+);
+const MtPuzzleIcon = () => (
+  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
+    <Path d="M16.1998 6.54199C16.1582 6.80866 16.2498 7.08366 16.4415 7.27533L17.7498 8.58366C18.1415 8.97533 18.3332 9.49199 18.3332 10.0003C18.3332 10.5087 18.1415 11.0337 17.7498 11.4253L16.4082 12.767C16.318 12.8581 16.2077 12.9267 16.086 12.9672C15.9644 13.0077 15.835 13.0191 15.7082 13.0003C15.3165 12.942 15.0415 12.6003 14.8998 12.2253C14.779 11.8972 14.5775 11.6048 14.314 11.3751C14.0505 11.1453 13.7334 10.9856 13.3919 10.9106C13.0504 10.8356 12.6956 10.8477 12.36 10.9458C12.0244 11.044 11.719 11.225 11.4718 11.4722C11.2245 11.7195 11.0435 12.0249 10.9453 12.3605C10.8472 12.6961 10.8351 13.0509 10.9101 13.3924C10.9851 13.7339 11.1448 14.051 11.3746 14.3145C11.6044 14.578 11.8968 14.7795 12.2248 14.9003C12.5998 15.042 12.9415 15.317 12.9998 15.7087C13.0186 15.8355 13.0073 15.9649 12.9668 16.0865C12.9262 16.2082 12.8576 16.3185 12.7665 16.4087L11.4248 17.7503C11.0332 18.142 10.5165 18.3337 10.0082 18.3337C9.49984 18.3337 8.97484 18.142 8.58318 17.7503L7.27484 16.442C7.17998 16.3472 7.06424 16.276 6.93689 16.2341C6.80954 16.1921 6.67413 16.1805 6.54151 16.2003C6.13318 16.2587 5.84151 16.617 5.69151 17.0087C5.56524 17.3307 5.36073 17.6163 5.09647 17.8397C4.8322 18.0629 4.51648 18.2169 4.17782 18.2876C3.83916 18.3583 3.48821 18.3436 3.15666 18.2447C2.82512 18.1459 2.5234 17.9661 2.27877 17.7214C2.03413 17.4767 1.85427 17.1751 1.75542 16.8435C1.65657 16.512 1.64184 16.161 1.71258 15.8223C1.7833 15.4837 1.93726 15.168 2.16054 14.9037C2.38383 14.6394 2.66941 14.4349 2.99151 14.3087C3.38318 14.1587 3.74151 13.867 3.79984 13.4587C3.81964 13.3261 3.8081 13.1907 3.76613 13.0633C3.72416 12.9359 3.65294 12.8202 3.55818 12.7253L2.24984 11.417C2.06428 11.2307 1.91725 11.0098 1.81715 10.7667C1.71706 10.5237 1.66587 10.2632 1.66651 10.0003C1.66651 9.48366 1.86651 8.97533 2.24984 8.58366L3.52484 7.30866C3.72484 7.10866 4.00818 7.01699 4.29151 7.05866C4.71651 7.12533 5.02484 7.50033 5.18318 7.90032C5.31312 8.21823 5.51963 8.49908 5.78433 8.71791C6.04904 8.93674 6.36373 9.08666 6.70042 9.15449C7.03709 9.22224 7.38531 9.20583 7.71408 9.10649C8.04284 9.00716 8.34193 8.82816 8.58484 8.58524C8.82768 8.34241 9.00668 8.04332 9.10601 7.71455C9.20534 7.38579 9.22176 7.03758 9.15401 6.70089C9.08618 6.36422 8.93626 6.04952 8.71743 5.78481C8.49859 5.5201 8.21776 5.31359 7.89984 5.18366C7.49984 5.02533 7.12484 4.71699 7.05818 4.29199C7.01651 4.00866 7.10818 3.72533 7.30818 3.52533L8.58318 2.25033C8.97484 1.86699 9.48318 1.66699 9.99984 1.66699C10.5165 1.66699 11.0248 1.86699 11.4165 2.25033L12.7248 3.55866C12.9165 3.75033 13.1915 3.84199 13.4582 3.80033C13.8665 3.74199 14.1582 3.38366 14.3082 2.99199C14.4344 2.66989 14.6389 2.38431 14.9033 2.16102C15.1675 1.93773 15.4832 1.78378 15.8218 1.71305C16.1605 1.64233 16.5115 1.65704 16.843 1.75589C17.1746 1.85474 17.4763 2.03461 17.7209 2.27924C17.9656 2.52388 18.1454 2.82559 18.2443 3.15714C18.3431 3.48868 18.3578 3.83963 18.2871 4.17829C18.2164 4.51696 18.0624 4.83268 17.8392 5.09694C17.6158 5.36122 17.3303 5.56572 17.0082 5.69199C16.6165 5.84199 16.2582 6.13366 16.1998 6.54199Z" strokeWidth={1.25} strokeLinecap="round" strokeLinejoin="round" stroke="#192546" />
+  </Svg>
+);
+const MtCalendarIcon = () => (
+  <Svg width={16} height={16} viewBox="0 0 16 16" fill="none">
+    <Path fill="#0C4D91" d="M10.5117 1.3291C10.6501 1.32916 10.7674 1.37692 10.8633 1.47266C10.9592 1.5686 11.0078 1.69161 11.0078 1.84082V2.00098H11.8066C12.276 2.00098 12.7029 2.12381 13.0869 2.36914C13.4709 2.6038 13.775 2.92381 13.999 3.3291C14.2229 3.72363 14.3349 4.15533 14.335 4.62402V12.3838C14.335 12.8529 14.2229 13.2901 13.999 13.6953C13.775 14.09 13.4709 14.4109 13.0869 14.6562C12.7029 14.8909 12.2759 15.0078 11.8066 15.0078H3.85645C3.39778 15.0078 2.9758 14.8909 2.5918 14.6562C2.19714 14.4109 1.88806 14.09 1.66406 13.6953C1.4402 13.2901 1.32813 12.853 1.32812 12.3838V4.62402C1.32819 4.1553 1.44014 3.72365 1.66406 3.3291C1.88801 2.92386 2.19725 2.60379 2.5918 2.36914C2.9758 2.12381 3.39778 2.00098 3.85645 2.00098H4.67188V1.84082C4.67194 1.70232 4.71956 1.58518 4.81543 1.48926C4.91132 1.38271 5.02853 1.32922 5.16699 1.3291C5.30566 1.3291 5.42353 1.38259 5.51953 1.48926C5.61539 1.58517 5.66302 1.70233 5.66309 1.84082V2.00098H9.99902V1.84082C9.99909 1.70229 10.0476 1.58519 10.1436 1.48926C10.2396 1.38259 10.3624 1.3291 10.5117 1.3291ZM2.33594 6.75195V12.3838C2.33594 12.6824 2.40528 12.9549 2.54395 13.2002C2.6826 13.4454 2.8699 13.6427 3.10449 13.792C3.33905 13.9305 3.58992 14 3.85645 14H11.8066C12.0732 14 12.324 13.9306 12.5586 13.792C12.7932 13.6427 12.9805 13.4454 13.1191 13.2002C13.2578 12.9549 13.3271 12.6824 13.3271 12.3838V6.75195H2.33594ZM3.85645 2.99316C3.58993 2.99316 3.33904 3.06763 3.10449 3.2168C2.86983 3.35546 2.68261 3.55357 2.54395 3.80957C2.40551 4.05423 2.336 4.32569 2.33594 4.62402V5.76074H13.3271V4.62402C13.3271 4.32572 13.2576 4.05422 13.1191 3.80957C12.9805 3.55357 12.7933 3.35546 12.5586 3.2168C12.324 3.06758 12.0732 2.99316 11.8066 2.99316H11.0078V3.16895C11.0078 3.30761 10.9593 3.42548 10.8633 3.52148C10.7567 3.61731 10.6337 3.66504 10.4951 3.66504C10.3567 3.66496 10.2394 3.61725 10.1436 3.52148C10.0476 3.42548 9.99902 3.30761 9.99902 3.16895V2.99316H5.66309V3.16895C5.66309 3.30761 5.61553 3.42548 5.51953 3.52148C5.42356 3.61738 5.30558 3.66504 5.16699 3.66504C5.02861 3.66493 4.91129 3.61726 4.81543 3.52148C4.71943 3.42548 4.67188 3.30761 4.67188 3.16895V2.99316H3.85645Z" />
+  </Svg>
+);
+const MtCapacityClockIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path fill="#0C4D91" d="M6 0C7.088 5.21533e-08 8.09641 0.272406 9.02441 0.816406C9.93088 1.34971 10.6503 2.07004 11.1836 2.97656C11.7275 3.90449 12 4.91211 12 6C12 7.088 11.7276 8.09641 11.1836 9.02441C10.6503 9.93086 9.9309 10.6513 9.02441 11.1846C8.09641 11.7286 7.088 12 6 12C4.912 12 3.90359 11.7286 2.97559 11.1846C2.0691 10.6513 1.34969 9.93086 0.816406 9.02441C0.272406 8.09641 0 7.088 0 6C2.21405e-05 4.91211 0.272484 3.90449 0.816406 2.97656C1.34966 2.07004 2.06912 1.34971 2.97559 0.816406C3.90359 0.272406 4.912 0 6 0ZM6 0.992188C5.09333 0.992188 4.25035 1.22102 3.47168 1.67969C2.7251 2.11698 2.12767 2.71446 1.67969 3.47168C1.23171 4.25031 1.00783 5.09338 1.00781 6C1.00781 6.90667 1.23169 7.74965 1.67969 8.52832C2.12766 9.27493 2.72509 9.87232 3.47168 10.3203C4.25035 10.7683 5.09333 10.9922 6 10.9922C6.90667 10.9922 7.74965 10.7683 8.52832 10.3203C9.28558 9.87232 9.88301 9.27493 10.3203 8.52832C10.779 7.74965 11.0078 6.90667 11.0078 6C11.0078 5.09338 10.779 4.25031 10.3203 3.47168C9.883 2.71446 9.28556 2.11698 8.52832 1.67969C7.74965 1.22102 6.90667 0.992188 6 0.992188ZM6 3.24805C6.13867 3.24805 6.25556 3.29658 6.35156 3.39258C6.44756 3.48858 6.49609 3.60548 6.49609 3.74414V6.16016H8.25586C8.39453 6.16016 8.5124 6.21365 8.6084 6.32031C8.70415 6.4162 8.75189 6.53346 8.75195 6.67188C8.75195 6.81051 8.70436 6.92842 8.6084 7.02441C8.5124 7.12041 8.39453 7.16797 8.25586 7.16797H6C5.86151 7.16797 5.74437 7.12017 5.64844 7.02441C5.55244 6.92841 5.50391 6.81054 5.50391 6.67188V3.74414C5.50391 3.60548 5.55244 3.48858 5.64844 3.39258C5.74444 3.29658 5.86133 3.24805 6 3.24805Z" />
+  </Svg>
+);
+const MtCallIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path fill="#FFF" d="M2.20813 1.68005L1.86013 2.04005C1.61213 2.28805 1.44013 2.58005 1.34413 2.91605C1.24013 3.25205 1.22013 3.59605 1.28413 3.94805C1.43613 4.73205 1.73213 5.51205 2.17213 6.28805C2.60413 7.05605 3.15213 7.77205 3.81613 8.43605C4.48013 9.10005 5.20013 9.65205 5.97613 10.092C6.75213 10.524 7.52813 10.812 8.30413 10.956C8.65613 11.028 9.00013 11.016 9.33613 10.92C9.67213 10.816 9.96413 10.64 10.2121 10.392L10.5601 10.032C10.7521 9.84005 10.8841 9.62005 10.9561 9.37205C11.0201 9.11605 11.0201 8.86005 10.9561 8.60405C10.8841 8.34805 10.7521 8.12405 10.5601 7.93205L9.86413 7.23605C9.62413 7.02805 9.34413 6.93205 9.02413 6.94805C8.70413 6.96405 8.43213 7.08405 8.20813 7.30805L7.72813 7.78805L7.74013 7.80005C7.03613 7.49605 6.38813 7.04805 5.79613 6.45605L5.62813 6.27605C5.17213 5.78005 4.81213 5.26405 4.54813 4.72805L4.45213 4.52405L4.89613 4.08005C5.06413 3.91205 5.18013 3.72405 5.24413 3.51605C5.30813 3.30005 5.31613 3.08805 5.26813 2.88005C5.21213 2.66405 5.10413 2.47605 4.94413 2.31605L4.32013 1.68005C4.12813 1.48805 3.90413 1.36005 3.64813 1.29605C3.39213 1.23205 3.13613 1.23205 2.88013 1.29605C2.62413 1.36005 2.40013 1.48805 2.20813 1.68005ZM3.74413 2.25605L4.36813 2.89205C4.45613 2.97205 4.49613 3.07205 4.48813 3.19205C4.48013 3.30405 4.42813 3.40805 4.33213 3.50405L3.87613 3.96005C3.76413 4.07205 3.69213 4.21205 3.66013 4.38005C3.62813 4.54005 3.64413 4.69605 3.70813 4.84805C4.06013 5.63205 4.56413 6.36005 5.22013 7.03205C5.89213 7.69605 6.62413 8.20005 7.41613 8.54405C7.56813 8.60805 7.72413 8.62405 7.88413 8.59205C8.04413 8.56005 8.18013 8.48805 8.29213 8.37605L8.78413 7.87205C8.86413 7.79205 8.96013 7.75205 9.07213 7.75205C9.18413 7.75205 9.28013 7.79205 9.36013 7.87205L9.99613 8.50805C10.1321 8.63605 10.2001 8.79605 10.2001 8.98805C10.2001 9.17205 10.1321 9.33205 9.99613 9.46805L9.63613 9.81605C9.48413 9.96805 9.30413 10.076 9.09613 10.14C8.88813 10.196 8.67213 10.204 8.44813 10.164C7.75213 10.028 7.05613 9.76405 6.36013 9.37205C5.65613 8.98005 5.00013 8.48005 4.39213 7.87205C3.77613 7.25605 3.27213 6.59605 2.88013 5.89205C2.48813 5.18805 2.22413 4.48805 2.08813 3.79205C2.04813 3.56805 2.06013 3.35605 2.12413 3.15605C2.18013 2.94805 2.28413 2.76805 2.43613 2.61605L2.78413 2.25605C2.92013 2.12005 3.08413 2.05205 3.27613 2.05205C3.46013 2.05205 3.61613 2.12005 3.74413 2.25605Z" />
+  </Svg>
+);
+
+// 1:1 / session → video, career / guidance → compass, anything else → puzzle
+const mtFormatIcon = (title: string) => {
+  const t = (title || '').toLowerCase();
+  if (t.includes('1:1') || t.includes('session') || t.includes('call')) return <MtVideoIcon />;
+  if (t.includes('career') || t.includes('guidance')) return <MtCompassIcon />;
+  return <MtPuzzleIcon />;
+};
+
+const MentorshipCard = ({mentorId, menteeCapacity}: {mentorId?: number; menteeCapacity?: number | string | null}) => {
+  const [mentor, setMentor] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!mentorId) { setLoading(false); return; }
+    let alive = true;
+    apiRequest(`${BASE}/custom/v1/mentors/${mentorId}`)
+      .then(d => { if (alive) setMentor(d?.mentor || null); })
+      .catch(() => {})
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [mentorId]);
+
+  if (loading) return null;
+  const overview = mentor?.overview || {};
+  const availability = mentor?.availability || {};
+  const expertise: any[] = mentor?.expertise || [];
+  const whoYouHelp: any[] = mentor?.who_you_help || [];
+  const formats: any[] = mentor?.offered_formats || [];
+  const callUrl = mentor?.calendly_link || mentor?.request_call_url;
+  const bio = mentor ? decodeMentorEntities(stripHtml(overview.extended_bio || '')) : '';
+  // places_left is always null (the Hub doesn't track mentees taken on) —
+  // show member-profile.mentee_capacity instead.
+  const placesLeft = availability.places_left ?? availability.spots_left ?? null;
+  const capacity = Number(menteeCapacity) || 0;
+  const statusText = `Open to mentoring${placesLeft != null && placesLeft !== ''
+    ? ` · ${placesLeft} place${Number(placesLeft) === 1 ? '' : 's'} left this month`
+    : capacity > 0 ? ` · Up to ${capacity} mentee${capacity === 1 ? '' : 's'}` : ''}`;
+  const pills = [
+    overview.session_duration ? {icon: <MtClockIcon />, text: decodeMentorEntities(overview.session_duration)} : null,
+    overview.languages?.length ? {icon: <MtGlobeIcon />, text: decodeMentorEntities(overview.languages.join('/'))} : null,
+    overview.response_time ? {icon: <MtCommentIcon />, text: decodeMentorEntities(overview.response_time)} : null,
+  ].filter(Boolean) as {icon: React.ReactNode; text: string}[];
+
+  return (
+    <View style={s.ppSectionWrap}>
+      <View style={s.ppCard}>
+        <Text style={s.ppCardTitle}>{'Mentorship'}</Text>
+        {!mentor ? (
+          <Text style={s.ppEmptyText}>{'Mentorship details aren’t available yet.'}</Text>
+        ) : (
+          <>
+            <View style={s.mpStatus}>
+              <View style={s.currentRoleDot} />
+              <Text style={s.currentRoleText}>{statusText}</Text>
+            </View>
+
+            {(bio || pills.length) ? (
+              <View style={s.mpBlock}>
+                <Text style={s.mpHeading}>{'Mentorship Overview'}</Text>
+                {bio ? <Text style={s.mpBio} numberOfLines={4} ellipsizeMode="tail">{bio}</Text> : null}
+                {pills.length ? (
+                  <View style={s.mpPillRow}>
+                    {pills.map((p, i) => (
+                      <View key={i} style={s.mpPill}>{p.icon}<Text style={s.mpPillText}>{p.text}</Text></View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
+            {expertise.length ? (
+              <View style={[s.mpBlock, s.mpDivided]}>
+                <Text style={s.mpHeading}>{'Areas of Expertise'}</Text>
+                <View style={s.ppTagsRow}>
+                  {expertise.map((e: any, i: number) => (
+                    <View key={e?.id ?? i} style={s.ppTag}><Text style={s.ppTagText}>{decodeMentorEntities(e?.name || e)}</Text></View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {whoYouHelp.length ? (
+              <View style={[s.mpBlock, s.mpDivided]}>
+                <Text style={s.mpHeading}>{'Who I Can Help'}</Text>
+                <View style={s.ppTagsRow}>
+                  {whoYouHelp.map((w: any, i: number) => (
+                    <View key={w?.id ?? i} style={s.ppTag}><Text style={s.ppTagText}>{decodeMentorEntities(w?.name || w)}</Text></View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {formats.length ? (
+              <View style={[s.mpBlock, s.mpDivided]}>
+                <Text style={s.mpHeading}>{'Offered Formats'}</Text>
+                <View style={s.mpFormats}>
+                  {formats.map((f: any, i: number) => (
+                    <View key={i} style={s.mpFormat}>
+                      <View style={s.mpFormatIcon}>{mtFormatIcon(f?.title)}</View>
+                      <View style={{flex: 1, gap: 2}}>
+                        <Text style={s.mpFormatTitle}>{decodeMentorEntities(f?.title || '')}</Text>
+                        {f?.description ? <Text style={s.mpFormatDesc}>{decodeMentorEntities(stripHtml(f.description))}</Text> : null}
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {(availability.session_frequency || availability.capacity_label || callUrl) ? (
+              <View style={s.mpAvail}>
+                <Text style={s.mpHeading}>{'Availability'}</Text>
+                {(availability.session_frequency || availability.capacity_label) ? (
+                  <View style={s.mpAvailRow}>
+                    {availability.session_frequency ? (
+                      <View style={s.mpAvailItem}>
+                        <MtCalendarIcon />
+                        <View style={{flexShrink: 1}}>
+                          <Text style={s.mpAvailLabel}>{'Session frequency'}</Text>
+                          <Text style={s.mpAvailValue}>{decodeMentorEntities(availability.session_frequency)}</Text>
+                        </View>
+                      </View>
+                    ) : null}
+                    {availability.capacity_label ? (
+                      <View style={s.mpAvailItem}>
+                        <MtCapacityClockIcon />
+                        <View style={{flexShrink: 1}}>
+                          <Text style={s.mpAvailLabel}>{'Capacity'}</Text>
+                          <Text style={s.mpAvailValue}>{decodeMentorEntities(availability.capacity_label)}</Text>
+                        </View>
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+                {callUrl ? (
+                  <TouchableOpacity style={s.mpCallBtn} activeOpacity={0.85} onPress={() => Linking.openURL(callUrl).catch(() => {})}>
+                    <MtCallIcon />
+                    <Text style={s.mpCallText}>{'Request a Call'}</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            ) : null}
+          </>
+        )}
+      </View>
+    </View>
+  );
+};
+
+// ─── ProjectProfile · Activity card ───────────────────────────────────────────
+// "5 days ago" style label for a post date
+export const timeAgo = (iso?: string): string => {
+  if (!iso) return '';
+  const t = new Date(iso).getTime();
+  if (isNaN(t)) return '';
+  const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+  const days = Math.round(hrs / 24);
+  if (days < 30) return `${days} day${days === 1 ? '' : 's'} ago`;
+  const months = Math.round(days / 30);
+  if (months < 12) return `${months} month${months === 1 ? '' : 's'} ago`;
+  const years = Math.round(days / 365);
+  return `${years} year${years === 1 ? '' : 's'} ago`;
+};
+
+// Posts slide horizontally: 280 wide, padding 16, gap 12, radius 8, 1px
+// #E8E9F1. Author row (36px round avatar), Body S text (4 lines), image
+// (radius 8), "N likes · N comments".
+// One post: author row, Body S text (4 lines), image, likes · comments.
+// `wide` = full-width (Activity screen); `subtitle` replaces the time line.
+export const ActivityPostCard = ({post: p, avatar, name, subtitle, wide, tier, flag}: {
+  post: any; avatar?: string; name: string; subtitle?: string; wide?: boolean;
+  tier?: '' | 'silver' | 'gold'; flag?: string;
+}) => {
+  const text = stripHtml(p.excerpt || p.content?.rendered || p.content || p.title || '');
+  const when = timeAgo(p.date || p.date_recorded) || p.date_display || '';
+  // member-profile posts now carry `image` + `media_type` (skip video stills for now)
+  const img = (p.media_type !== 'video' ? p.image : '') || p.image_url || p.featured_image || p.media?.[0]?.url || p.media?.[0]?.attachment_data?.full
+    || p.attachments?.[0]?.url || '';
+  const likes = Number(p.favorite_count ?? p.likes_count ?? p.likes ?? 0) || 0;
+  const comments = Number(p.comment_count ?? p.comments_count ?? 0) || 0;
+  const hasLink = !!p.permalink && /^https?:\/\//i.test(p.permalink);
+  const sub = subtitle != null ? [subtitle, when].filter(Boolean).join(' · ') : when;
+  return (
+    <TouchableOpacity
+      style={[s.actCard, wide && s.actCardWide]}
+      activeOpacity={hasLink ? 0.85 : 1}
+      disabled={!hasLink}
+      onPress={() => hasLink && Linking.openURL(p.permalink).catch(() => {})}>
+      <View style={s.actAuthorRow}>
+        {avatar
+          ? <Image source={{uri: avatar}} style={s.actAvatar} />
+          : <View style={s.actAvatar} />}
+        <View style={{flex: 1}}>
+          {/* Name + tier badge + flag (Figma: "Priya Sundaram ◆ 🇮🇪") */}
+          <View style={s.actNameRow}>
+            <Text style={[s.actName, {flexShrink: 1}]} numberOfLines={1}>{name}</Text>
+            {tier ? <TierBadge tier={tier} size={14} /> : null}
+            {flag ? <Text style={s.actFlag}>{flag}</Text> : null}
+          </View>
+          {sub ? <Text style={s.actTime} numberOfLines={1}>{sub}</Text> : null}
+        </View>
+      </View>
+      {text ? <Text style={s.actText} numberOfLines={wide ? 8 : 4} ellipsizeMode="tail">{text}</Text> : null}
+      {img ? <Image source={{uri: img}} style={[s.actImg, wide && {height: 160}]} resizeMode="cover" /> : null}
+      <Text style={s.actStats}>{`${likes} like${likes === 1 ? '' : 's'} · ${comments} comment${comments === 1 ? '' : 's'}`}</Text>
+    </TouchableOpacity>
+  );
+};
+
+// Opens the full Activity screen. push → navigate fallback, and the
+// member's id falls back to the profile data if it wasn't passed in.
+const openActivityScreen = (navigation: any, userId: any, isOwn: boolean) => {
+  const params = {userId, isOwn};
+  try {
+    if (typeof navigation?.push === 'function') navigation.push('MemberActivity', params);
+    else navigation?.navigate?.('MemberActivity', params);
+  } catch (e) {
+    console.log('[ActivityCard] could not open MemberActivity', e);
+    navigation?.navigate?.('MemberActivity', params);
+  }
+};
+
+const ActivityCard = ({profileData, loading, isOwn, navigation, userId, tier, flag}: any) => {
+  if (loading) return null;
+  const posts: any[] = profileData?.activity?.posts || [];
+  if (!posts.length && !isOwn) return null;
+  const basic = profileData?.basic || {};
+  userId = userId ?? basic.user_id ?? basic.id;
+  const authorName = decodeEntities(basic.full_name || '');
+  const firstName = decodeEntities(basic.first_name || '') || authorName.split(' ')[0] || authorName;
+  const avatar = basic.avatar_url || '';
+  const followers: number = profileData?.connections?.followers_count ?? (profileData?.connections?.followers || []).length ?? 0;
+
+  return (
+    <View style={s.ppSectionWrap}>
+      <View style={s.ppCard}>
+        <View style={s.ppCardHeader}>
+          <View style={s.ppCardTitleWrap}>
+            <Text style={s.ppCardTitle}>{'Activity'}</Text>
+            {followers > 0 ? (
+              <Text style={s.ppCardCount}>{`${formatConnCount(followers)} follower${followers === 1 ? '' : 's'}`}</Text>
+            ) : null}
+          </View>
+          {isOwn && posts.length ? (
+            <TouchableOpacity onPress={() => navigation?.navigate('CreatePost')} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+              <Text style={s.ppViewAll}>{'Create a post'}</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        {posts.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{alignSelf: 'stretch'}} contentContainerStyle={s.resRow}>
+            {posts.map((p: any, i: number) => (
+              <ActivityPostCard key={p.id ?? i} post={p} avatar={avatar} name={authorName || firstName} tier={tier} flag={flag} />
+            ))}
+          </ScrollView>
+        ) : (
+          <EmptyPanel
+            icon={<PanelPostIcon />}
+            title="Share an update with the community"
+            desc="Post reflections, lessons learned or updates from your project work to the IPM Hub."
+            actionLabel="Create a post"
+            onAction={() => navigation?.navigate('CreatePost')}
+          />
+        )}
+
+        {posts.length ? (
+          <TouchableOpacity style={[s.ppShowAll, s.actShowAll]} onPress={() => openActivityScreen(navigation, userId, isOwn)} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+            <View style={s.ppShowAllRow}>
+              <Text style={s.ppShowAllText}>{'Show all activity'}</Text>
+              <ChevronRightSmall size={12} color="#46B0E3" />
+            </View>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
+};
+
+// ─── ProjectProfile · chip bar ────────────────────────────────────────────────
+// Chips from the ProjectProfile Figma. Until the single-page sections are
+// built, each chip shows the existing tab content that holds that section
+// (`tab`); later each chip will scroll to its own section instead.
+const PROFILE_CHIPS = [
+  {key: 'projectprofile', label: 'ProjectProfile',           tab: 'experience'},
+  {key: 'resources',      label: 'Resources',                tab: 'activity'},
+  {key: 'forums',         label: 'Forums',                   tab: 'activity'},
+  {key: 'work',           label: 'Work',                     tab: 'experience'},
+  {key: 'education',      label: 'Education',                tab: 'experience'},
+  {key: 'courses',        label: 'Courses & Certifications', tab: 'courses'},
+  {key: 'credentials',    label: 'Credentials',              tab: 'experience'},
+  {key: 'mentorship',     label: 'Mentorship',               tab: 'mentorship'},
+  {key: 'activity',       label: 'Activity',                 tab: 'activity'},
+];
+const TAB_TO_CHIP: Record<string, string | null> = {
+  experience: 'projectprofile', activity: 'activity', courses: 'courses',
+  mentorship: 'mentorship', connections: null,
+};
+
+// White rounded bar (radius 22, padding 6, shadow) with a sliding 32px
+// Dark Blue pill (radius 16) behind the selected chip.
+const ProfileChipBar = ({chips, activeKey, onSelect, style}: {chips: {key: string; label: string}[]; activeKey: string | null; onSelect: (key: string) => void; style?: any}) => {
+  const scrollRef = useRef<any>(null);
+  const layouts = useRef<Record<string, {x: number; width: number}>>({});
+  const pillX = useRef(new Animated.Value(0)).current;
+  const pillW = useRef(new Animated.Value(0)).current;
+  const [pillReady, setPillReady] = useState(false);
+
+  const movePill = (key: string | null, animate: boolean) => {
+    const l = key ? layouts.current[key] : undefined;
+    if (!l) return;
+    if (animate) {
+      Animated.parallel([
+        Animated.timing(pillX, {toValue: l.x, duration: 220, useNativeDriver: false}),
+        Animated.timing(pillW, {toValue: l.width, duration: 220, useNativeDriver: false}),
+      ]).start();
+    } else {
+      pillX.setValue(l.x);
+      pillW.setValue(l.width);
+    }
+    setPillReady(true);
+    scrollRef.current?.scrollTo({x: Math.max(0, l.x - 24), animated: animate});
+  };
+
+  useEffect(() => { movePill(activeKey, pillReady); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [activeKey]);
+
+  return (
+    <View style={[s.chipBarOuter, style]}>
+      <View style={s.chipBarBox}>
+        <ScrollView ref={scrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipBarRow}>
+          {activeKey && pillReady ? (
+            <Animated.View pointerEvents="none" style={[s.chipPill, {left: pillX, width: pillW}]} />
+          ) : null}
+          {chips.map(c => {
+            const active = c.key === activeKey;
+            return (
+              <TouchableOpacity
+                key={c.key}
+                style={s.chip}
+                activeOpacity={0.7}
+                onPress={() => onSelect(c.key)}
+                onLayout={e => {
+                  const {x, width} = e.nativeEvent.layout;
+                  layouts.current[c.key] = {x, width};
+                  if (c.key === activeKey && !pillReady) movePill(c.key, false);
+                }}>
+                <Text style={[s.chipLabel, active && s.chipLabelActive]} numberOfLines={1}>{c.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
       </View>
     </View>
   );
@@ -2137,8 +3660,35 @@ const MemberProfileScreen = ({navigation, route}: any) => {
   // New consolidated /custom/v1/member-profile/{id} payload — see loadProfile.
   const [profileData, setProfileData] = useState<any>(null);
   const [loading,    setLoading]    = useState(true);
-  const [activeTab,  setActiveTab]  = useState(initialTab || 'activity');
-  const [isOwn,      setIsOwn]      = useState(false);
+  const [activeTab,  setActiveTab]  = useState(initialTab || 'experience');
+  // ProjectProfile chip bar selection (null = no chip, e.g. Connections
+  // opened from the header's connections row)
+  const [activeChip, setActiveChip] = useState<string | null>(
+    initialTab ? (TAB_TO_CHIP[initialTab] ?? null) : 'projectprofile',
+  );
+  const [isOwnProfile, setIsOwn]    = useState(false);
+  // "View as a visitor" (owner's More Options): renders the page as others see it
+  const [asVisitor,  setAsVisitor]  = useState(false);
+  const isOwn = isOwnProfile && !asVisitor;
+  const [ownerMenuOpen, setOwnerMenuOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [savedToast, clearSavedToast] = useSavedToast(route);
+  // EditCover hands back {coverUpdate: {uri, ts}} ('' = removed)
+  const coverUpdate = route?.params?.coverUpdate;
+  const [localCover, setLocalCover] = useState<string | null>(null);
+  useEffect(() => {
+    if (!coverUpdate) return;
+    if (coverUpdate.uri) {
+      setLocalCover(coverUpdate.uri);
+    } else {
+      // cover removed
+      setLocalCover(null);
+      setProfile((p: any) => (p ? {...p, cover_url: ''} : p));
+      setProfileData((p: any) => (p ? {...p, basic: {...p.basic, cover_url: ''}} : p));
+    }
+  }, [coverUpdate?.ts]);
   const [following,  setFollowing]  = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [targetId,   setTargetId]   = useState<number | null>(null);
@@ -2168,12 +3718,121 @@ const MemberProfileScreen = ({navigation, route}: any) => {
   // this xProfile-name search is now a narrower, genuinely mentor-
   // specific fallback only.
   const mentorOverview = searchXField(mentorXmap, 'mentorship overview', 'mentor bio', 'mentoring overview');
-  const isMentor        = !!mentorId || profile?.member_types?.includes('mentor') || !!mentorOverview;
+  // Mentor lookup when no mentorId was passed (own profile, or a mentor
+  // opened from Feed / Members / anywhere but the Mentors screen): the
+  // mentors list carries each mentor's user_id, so page through it.
+  const [foundMentorId, setFoundMentorId] = useState<number | undefined>(mentorId);
+  // Resources are fetched inside ActivityTab; it reports how many it found
+  const [resourcesCount, setResourcesCount] = useState<number | null>(null);
+  const pdMentorKnown = !!profileData && ('mentor_id' in profileData || 'mentor_id' in (profileData?.basic || {}));
+  const pdMentorId = Number(profileData?.mentor_id ?? profileData?.basic?.mentor_id) || undefined;
+  useEffect(() => {
+    if (mentorId) { setFoundMentorId(mentorId); return; }
+    // member-profile now carries mentor_id (null when not a mentor) — no paging needed.
+    if (pdMentorKnown) { setFoundMentorId(pdMentorId); return; }
+    setFoundMentorId(undefined);
+    if (!targetId || !profileData) return; // wait for member-profile first
+    let alive = true;
+    (async () => {
+      for (let page = 1; page <= 10 && alive; page++) {
+        const {mentors, hasMore} = await getMentors(page);
+        const hit = mentors.find(m => Number(m.userId) === Number(targetId));
+        if (hit) { if (alive) setFoundMentorId(hit.id); return; }
+        if (!hasMore) return;
+      }
+    })();
+    return () => { alive = false; };
+  }, [targetId, mentorId, pdMentorKnown, pdMentorId, !!profileData]);
+  const isMentor        = !!foundMentorId || profile?.member_types?.includes('mentor') || !!mentorOverview;
   // Tab visibility is about WHO'S LOOKING, not just mentor status:
   // - Own profile: every applicable tab (Connections/Courses included)
   // - Anyone else's profile: only Activity / Experience (+ Mentorship if
   //   they're a mentor) — per Marium: "other than ones own profile we
   //   dont need to show other stuff only activity and experience"
+  // Same visibility rules as the old tabs: Mentorship only for mentors,
+  // Courses & Certifications only on your own profile.
+  const chips = PROFILE_CHIPS.filter(c => {
+    if (c.key === 'mentorship') return isMentor;
+    if (c.key === 'courses') return isOwn || (profileData?.courses || []).length > 0 || (profileData?.certifications || []).length > 0;
+    if (c.key === 'resources') return (resourcesCount ?? 0) > 0;
+    if (c.key === 'forums') return (profileData?.activity?.forums || []).length > 0;
+    if (c.key === 'activity') return isOwn || (profileData?.activity?.posts || []).length > 0;
+    return true;
+  });
+  // ── Single-page ProjectProfile: anchors, scroll spy, sticky bar ──
+  // Section y positions inside the scroll content. Sections inside the old
+  // tab components report their y relative to that component, so each is
+  // stored with the wrapper it sits in and summed when needed.
+  const scrollRef = useRef<any>(null);
+  const wrapY = useRef<Record<string, number>>({});
+  const anchorY = useRef<Record<string, {wrap: string; y: number}>>({});
+  const chipBarY = useRef<number | null>(null);
+  const spyPaused = useRef(false);
+  const [stickyOn, setStickyOn] = useState(false);
+  const stickyOnRef = useRef(false);
+  const activeChipRef = useRef<string | null>(activeChip);
+  activeChipRef.current = activeChip;
+
+  const setAnchor = (wrap: string) => (key: string, y: number) => { anchorY.current[key] = {wrap, y}; };
+  const sectionY = (key: string): number | null => {
+    const a = anchorY.current[key];
+    if (!a) return null;
+    const base = wrapY.current[a.wrap];
+    return base == null ? null : base + a.y;
+  };
+  const showConnections = activeTab === 'connections';
+
+  const onPageScroll = (e: any) => {
+    const y = e.nativeEvent.contentOffset.y;
+    // Sticky name bar + chips appear once the in-page chip bar reaches them
+    const on = chipBarY.current != null && y >= chipBarY.current + 8 - COMPACT_HEADER_H;
+    if (on !== stickyOnRef.current) { stickyOnRef.current = on; setStickyOn(on); }
+    if (spyPaused.current || showConnections) return;
+    // Scroll spy: the last section whose top has passed under the sticky bar
+    const line = y + STICKY_TOTAL_H + 24;
+    let current: string | null = null;
+    let best = -Infinity;
+    chips.forEach(c => {
+      const sy = sectionY(c.key);
+      if (sy != null && sy <= line && sy > best) { best = sy; current = c.key; }
+    });
+    const next = current ?? chips[0]?.key ?? null;
+    if (next && next !== activeChipRef.current) setActiveChip(next);
+  };
+
+  const scrollToSection = (key: string, animated = true) => {
+    const sy = sectionY(key);
+    if (sy == null) return;
+    spyPaused.current = true;
+    scrollRef.current?.scrollTo({y: Math.max(0, sy - STICKY_TOTAL_H), animated});
+    setTimeout(() => { spyPaused.current = false; }, animated ? 700 : 50);
+  };
+
+  const selectChip = (key: string) => {
+    const chip = PROFILE_CHIPS.find(c => c.key === key);
+    if (!chip) return;
+    setActiveChip(key);
+    if (showConnections) {
+      // leave the Connections list, then scroll once the sections are back
+      setActiveTab(chip.tab);
+      setTimeout(() => scrollToSection(key), 120);
+    } else {
+      setActiveTab(chip.tab);
+      scrollToSection(key);
+    }
+  };
+
+  // Opened with initialTab (e.g. 'mentorship' from Mentors) → jump there once laid out
+  const initialScrollDone = useRef(false);
+  useEffect(() => {
+    if (loading || initialScrollDone.current || !initialTab || initialTab === 'connections') return;
+    const key = TAB_TO_CHIP[initialTab];
+    if (!key || key === 'projectprofile') { initialScrollDone.current = true; return; }
+    const t = setTimeout(() => { initialScrollDone.current = true; scrollToSection(key, false); }, 700);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, initialTab]);
+
   const tabs = BASE_TABS.filter(t => {
     if (t.key === 'mentorship') return isMentor;
     if (!isOwn && (t.key === 'connections' || t.key === 'courses')) return false;
@@ -2186,10 +3845,12 @@ const MemberProfileScreen = ({navigation, route}: any) => {
   // showing a blank tab with no matching button.
   useEffect(() => {
     if (activeTab === 'mentorship' && !isMentor && !loading) {
-      setActiveTab('activity');
+      setActiveTab('experience');
+      setActiveChip('projectprofile');
     }
     if (!isOwn && (activeTab === 'connections' || activeTab === 'courses') && !loading) {
-      setActiveTab('activity');
+      setActiveTab('experience');
+      setActiveChip('projectprofile');
     }
   }, [activeTab, isMentor, isOwn, loading]);
 
@@ -2221,6 +3882,8 @@ const MemberProfileScreen = ({navigation, route}: any) => {
         try {
           const mp = await mpPromise;
           setProfileData(mp);
+          // Viewer → member follow state (member-profile.is_following)
+          if (typeof mp?.is_following === 'boolean') setFollowing(mp.is_following);
         } catch (e) {
           console.log('[member-profile] load error', e);
         }
@@ -2246,6 +3909,7 @@ const MemberProfileScreen = ({navigation, route}: any) => {
   }, [avatarUpdate?.ts]);
 
   const handleFollow = async () => {
+    if (isOwnProfile) return; // preview only while viewing as a visitor
     const next = !following;
     setFollowing(next);
     try {
@@ -2263,15 +3927,66 @@ const MemberProfileScreen = ({navigation, route}: any) => {
   };
 
   const memberName = decodeEntities(profileData?.basic?.full_name || profile?.name || '') || 'this member';
+  // "Send a message" from Get in touch: reuse an existing DM thread, else open a new one
+  const openDM = async () => {
+    if (!targetId) return;
+    let threadId: number | null = null;
+    try {
+      const threads = await getThreadList(1);
+      const existing = threads.find((th: any) =>
+        Object.values(th.recipients || {}).some((r: any) => Number(r.user_id) === Number(targetId)),
+      );
+      threadId = existing?.id ?? null;
+    } catch {}
+    const myId = await getUserIdFromToken();
+    navigation?.navigate('DMConversation', {
+      threadId,
+      recipientName: memberName,
+      recipientAvatar: profileData?.basic?.avatar_url || profile?.avatar_urls?.full || '',
+      recipientUserId: targetId,
+      currentUserId: myId,
+    });
+  };
+  // "Get in touch" contact options
+  const contactX = parseXprofile(profile?.xprofile);
+  // email is filled only when the member's privacy setting lets this viewer see it
+  const contactEmail: string = profileData?.show_email === false ? '' : (profileData?.email || profileData?.basic?.email || '');
+  const contactLinkedIn: string = profileData?.basic?.linkedin || contactX['field_1098'] || contactX['linkedin url'] || contactX['linkedin'] || searchXField(contactX, 'linkedin') || '';
+  const contactWebsite: string = profileData?.website || profileData?.basic?.website || contactX['website'] || searchXField(contactX, 'website') || '';
+  // Flag for the sticky name bar (same rules as the header)
+  const memberFlag = (() => {
+    const cc = profileData?.basic?.country_flag;
+    if (cc) return String.fromCodePoint(...[...String(cc).toUpperCase()].map((c: string) => 127397 + c.charCodeAt(0)));
+    const ctry = decodeEntities(profileData?.basic?.country || '');
+    return ctry ? countryToFlag(ctry) : '';
+  })();
 
   return (
     <View style={s.container}>
       <StatusBar barStyle="dark-content" />
       <AppHeader navigation={navigation} onDrawerOpen={() => setDrawerOpen(true)} />
 
-      <ScrollView showsVerticalScrollIndicator={false} bounces>
+      <View style={{flex: 1}}>
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        bounces
+        onScroll={onPageScroll}
+        scrollEventThrottle={16}>
+        {asVisitor ? (
+          <View style={s.visitorBar}>
+            <Text style={s.visitorBarText}>{'You’re viewing your profile as a visitor'}</Text>
+            <TouchableOpacity onPress={() => setAsVisitor(false)} hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}>
+              <Text style={s.visitorBarExit}>{'Exit'}</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
         <ProfileHeader
-          profile={localAvatar !== null ? {...profile, avatar_urls: {full: localAvatar, thumb: localAvatar}} : profile}
+          profile={{
+            ...profile,
+            ...(localAvatar !== null ? {avatar_urls: {full: localAvatar, thumb: localAvatar}} : {}),
+            ...(localCover ? {cover_url: localCover} : {}),
+          }}
           profileData={profileData}
           loading={loading}
           isOwn={isOwn}
@@ -2279,53 +3994,149 @@ const MemberProfileScreen = ({navigation, route}: any) => {
           following={following}
           onFollow={handleFollow}
           onMore={() => setOptionsOpen(true)}
+          onOwnerMore={isOwn ? () => setOwnerMenuOpen(true) : undefined}
+          hideMore={asVisitor}
+          onGetInTouch={() => setContactOpen(true)}
+          hasContact={!isOwnProfile || !!((Platform.OS === 'android' && contactEmail) || contactLinkedIn || contactWebsite)}
           navigation={navigation}
           userId={targetId}
+          isMentor={isMentor}
+          onConnectionsPress={targetId ? () => navigation?.push('MemberConnections', {userId: targetId, isOwn}) : undefined}
         />
 
         {isBlocked && !isOwn ? (
           <BlockedMemberPanel name={memberName} onUnblock={() => setUnblockOpen(true)} />
         ) : (
         <>
-        {/* Tab bar */}
-        <View style={s.tabBar}>
-          <View style={s.tabBarInner}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={{flexDirection:'row', gap:12}}>
-                {tabs.map((tab) => (
-                  <TouchableOpacity key={tab.key} style={s.tabItem} onPress={() => setActiveTab(tab.key)}>
-                    <Text style={[s.tabLabel, activeTab===tab.key && s.tabLabelActive]}>{tab.label}</Text>
-                    {activeTab===tab.key && <View style={s.tabUnderline} />}
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </ScrollView>
-          </View>
+        <ProfileSummary profile={profile} profileData={profileData} loading={loading} isOwn={isOwn} navigation={navigation} />
+
+        {/* ProjectProfile chip bar (in page). A copy sticks under the name
+            bar once this one scrolls up — see the overlay below. */}
+        <View onLayout={e => { chipBarY.current = e.nativeEvent.layout.y; }}>
+          <ProfileChipBar chips={chips} activeKey={activeChip} onSelect={selectChip} />
         </View>
 
-        {/* Tab content */}
-        {targetId && activeTab === 'activity' && <ActivityTab userId={targetId} isOwn={isOwn} displayName={profile?.name || ''} navigation={navigation} profileData={profileData} />}
-        {targetId && activeTab === 'experience' && <ExperienceTab userId={targetId} isOwn={isOwn} navigation={navigation} displayName={profile?.name || ''} profileData={profileData} />}
-        {targetId && activeTab === 'connections' && (
-          <ConnectionsTab
-            userId={targetId}
-            isOwn={isOwn}
-            totalFollowers={profile?.followers ?? 0}
-            totalFollowing={profile?.following ?? 0}
-            displayName={profile?.name || ''}
-            profileData={profileData}
-            navigation={navigation}
-          />
-        )}
-        {targetId && activeTab === 'courses' && <CoursesTab userId={targetId} isOwn={isOwn} displayName={profile?.name || ''} navigation={navigation} profileData={profileData} />}
-        {targetId && activeTab === 'mentorship' && isMentor && <MentorshipTab userId={targetId} mentorId={mentorId} profile={profile} navigation={navigation} />}
+        {showConnections ? (
+          targetId ? (
+            <ConnectionsTab
+              userId={targetId}
+              isOwn={isOwn}
+              totalFollowers={profile?.followers ?? 0}
+              totalFollowing={profile?.following ?? 0}
+              displayName={profile?.name || ''}
+              profileData={profileData}
+              navigation={navigation}
+            />
+          ) : null
+        ) : targetId ? (
+          <>
+            {/* Sections, one page. Until each is rebuilt, Resources/Forums/
+                Activity come from ActivityTab and Work/Education/Credentials
+                from ExperienceTab — they report their positions for the chips. */}
+            <View onLayout={e => { wrapY.current.pp = e.nativeEvent.layout.y; anchorY.current.projectprofile = {wrap: 'pp', y: 0}; }}>
+              <SpecialitiesCard profileData={profileData} loading={loading} isOwn={isOwn} navigation={navigation} />
+              <ProjectExperienceCard profileData={profileData} loading={loading} isOwn={isOwn} navigation={navigation} userId={targetId} />
+            </View>
+            <View onLayout={e => { wrapY.current.act = e.nativeEvent.layout.y; }}>
+              <ActivityTab userId={targetId} isOwn={isOwn} displayName={profile?.name || ''} navigation={navigation} profileData={profileData} onAnchor={setAnchor('act')} onResourcesCount={setResourcesCount} />
+            </View>
+            <View onLayout={e => { wrapY.current.work = e.nativeEvent.layout.y; anchorY.current.work = {wrap: 'work', y: 0}; }}>
+              <WorkExperienceCard profileData={profileData} loading={loading} isOwn={isOwn} navigation={navigation} userId={targetId} />
+            </View>
+            <View onLayout={e => { wrapY.current.edu = e.nativeEvent.layout.y; anchorY.current.education = {wrap: 'edu', y: 0}; }}>
+              <EducationCard profileData={profileData} loading={loading} isOwn={isOwn} navigation={navigation} userId={targetId} />
+            </View>
+            {isOwn || (profileData?.courses || []).length > 0 || (profileData?.certifications || []).length > 0 ? (
+              <View onLayout={e => { wrapY.current.courses = e.nativeEvent.layout.y; anchorY.current.courses = {wrap: 'courses', y: 0}; }}>
+                <CoursesCertsCard profileData={profileData} isOwn={isOwn} displayName={memberName} navigation={navigation} />
+              </View>
+            ) : null}
+            <View onLayout={e => { wrapY.current.cred = e.nativeEvent.layout.y; anchorY.current.credentials = {wrap: 'cred', y: 0}; }}>
+              <CredentialsCard profile={profile} profileData={profileData} loading={loading} isOwn={isOwn} navigation={navigation} />
+            </View>
+            {isMentor ? (
+              <View onLayout={e => { wrapY.current.mentor = e.nativeEvent.layout.y; anchorY.current.mentorship = {wrap: 'mentor', y: 0}; }}>
+                <MentorshipCard mentorId={foundMentorId} menteeCapacity={profileData?.mentee_capacity ?? profileData?.basic?.mentee_capacity} />
+              </View>
+            ) : null}
+            <View onLayout={e => { wrapY.current.activity = e.nativeEvent.layout.y; anchorY.current.activity = {wrap: 'activity', y: 0}; }}>
+              <ActivityCard profileData={profileData} loading={loading} isOwn={isOwn} navigation={navigation} userId={targetId}
+                tier={memberTier(profile, {...profileData?.basic, membership_tier: profileData?.membership_tier ?? profileData?.basic?.membership_tier})} flag={memberFlag} />
+            </View>
+          </>
+        ) : null}
         </>
         )}
 
         <View style={{height: 100}} />
       </ScrollView>
 
+      {/* Sticky: compact name bar + chip bar, shown once the in-page chip
+          bar scrolls up to it. Tapping a chip scrolls to its section; the
+          highlighted chip follows the section in view. */}
+      {stickyOn && !(isBlocked && !isOwn) ? (
+        <View style={s.stickyWrap}>
+          <View style={s.compactHeader}>
+            {(localCover || profileData?.basic?.cover_url || profile?.cover_url)
+              ? <Image source={{uri: localCover || profileData?.basic?.cover_url || profile?.cover_url}} style={s.compactCoverImg} resizeMode="cover" />
+              : null}
+            <View style={s.compactHeaderTint} />
+            <BackButton navigation={navigation} style={s.compactBack} />
+            <Text style={s.compactName} numberOfLines={1}>{memberName}</Text>
+            {memberFlag ? <Text style={s.compactFlag}>{memberFlag}</Text> : null}
+          </View>
+          <ProfileChipBar chips={chips} activeKey={activeChip} onSelect={selectChip} style={s.stickyChipBar} />
+        </View>
+      ) : null}
+      </View>
+
       <ProfileDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} navigation={navigation} />
+
+      {/* Owner · More Options */}
+      <OwnerMoreOptionsSheet
+        visible={ownerMenuOpen}
+        onClose={() => setOwnerMenuOpen(false)}
+        onChangeCover={() => {
+          setOwnerMenuOpen(false);
+          navigation?.navigate('EditCover', {returnTo: 'MemberProfile'});
+        }}
+        onShare={() => {
+          setOwnerMenuOpen(false);
+          setShareOpen(true);
+        }}
+        onSettings={() => {
+          setOwnerMenuOpen(false);
+          navigation?.navigate('Settings');
+        }}
+      />
+
+      {/* Get in touch */}
+      <GetInTouchSheet
+        visible={contactOpen}
+        onClose={() => setContactOpen(false)}
+        email={contactEmail}
+        linkedIn={contactLinkedIn}
+        website={contactWebsite}
+        onMessage={isOwnProfile || profileData?.can_message === false ? undefined : openDM}
+      />
+
+      {/* Owner · Share profile */}
+      <ShareProfileSheet
+        visible={shareOpen}
+        onClose={() => setShareOpen(false)}
+        name={memberName}
+        avatarUrl={localAvatar || profileData?.basic?.avatar_url || profile?.avatar_urls?.full || ''}
+        link={profile?.link || (profile?.user_login ? `https://hub.instituteprojectmanagement.com/members/${profile.user_login}/` : 'https://hub.instituteprojectmanagement.com/')}
+        onCopied={() => setLinkCopied(true)}
+      />
+      {/* "Your … has been saved" coming back from an Edit screen */}
+      <SuccessToast visible={!!savedToast} message={savedToast || ''} onHide={clearSavedToast} />
+      <SuccessToast
+        visible={linkCopied}
+        variant="info"
+        message="Profile link copied."
+        onHide={() => setLinkCopied(false)}
+      />
 
       {/* More Options — overlay, kept last so it sits above everything */}
       <MemberMoreOptionsSheet
@@ -2334,6 +4145,7 @@ const MemberProfileScreen = ({navigation, route}: any) => {
         onClose={() => setOptionsOpen(false)}
         onReport={() => { setOptionsOpen(false); setReportOpen(true); }}
         onBlock={() => { setOptionsOpen(false); setBlockOpen(true); }}
+        onShare={() => { setOptionsOpen(false); setShareOpen(true); }}
       />
       <ReportModal
         visible={reportOpen}
@@ -2389,21 +4201,39 @@ const MemberProfileScreen = ({navigation, route}: any) => {
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
 const s = StyleSheet.create({
-  container: {flex:1, backgroundColor:'#F2F4F7'},
+  // ProjectProfile page background is white (Figma)
+  container: {flex:1, backgroundColor:'#FFF'},
+  // Zero-height section markers for the chip bar's scroll targets. The
+  // Gap24 one sits in experienceFrame (gap 24) and cancels the extra gap.
+  anchorMark:      {height:0},
+  anchorMarkGap24: {height:0, marginBottom:-24},
+  // Sticky overlay: compact name bar on the cover + chip bar
+  stickyWrap:      {position:'absolute', top:0, left:0, right:0, backgroundColor:'#FFF', zIndex:10, elevation:6},
+  compactHeader:   {height:COMPACT_HEADER_H, flexDirection:'row', alignItems:'center', gap:12, paddingHorizontal:16, backgroundColor:'#1A3A6B', overflow:'hidden'},
+  compactHeaderTint: {position:'absolute', top:0, left:0, right:0, bottom:0, backgroundColor:'rgba(12,77,145,0.55)'},
+  compactCoverImg: {position:'absolute', top:0, left:0, right:0, bottom:0, width:'100%', height:'100%'},
+  compactBack:     {backgroundColor:'#FFF', borderRadius:7},
+  compactName:     {flexShrink:1, fontFamily:'Runda-Medium', fontSize:16, fontWeight:'500', color:'#FFF'},
+  compactFlag:     {fontSize:16, lineHeight:20},
+  stickyChipBar:   {marginTop:0, backgroundColor:'#FFF'},
 
   // Cover + profile block
-  cover:        {width:'100%', height:130},
+  // ProjectProfile Figma: 390 x 120
+  cover:        {width:'100%', height:120},
   coverImg:     {width:'100%', height:'100%'},
   // 28x28 chip, 16px from the cover's top-left, white fill (Figma)
   coverBack:    {position:'absolute', top:16, left:16, backgroundColor:'#FFF', borderRadius:7},
   // mirror of coverBack, top-right (Figma)
   // Figma: 28x28, radius 5, 1px #FFF border, #FFF fill, 16x4 dots centred
   coverMore:    {position:'absolute', top:16, right:16, width:28, height:28, borderRadius:5, borderWidth:1, borderColor:'#FFF', backgroundColor:'#FFF', alignItems:'center', justifyContent:'center'},
-  profileBlock: {backgroundColor:'#FFF', paddingHorizontal:16, paddingBottom:16},
+  // ProjectProfile top half (Figma): padding 48/16/16/16, column, gap 12.
+  // The avatar is absolutely positioned so its bottom edge lands on the
+  // 48px top padding (same 112px DP as before, overlapping the cover).
+  profileBlock: {backgroundColor:'#FFF', paddingTop:48, paddingHorizontal:16, paddingBottom:16, gap:12, alignSelf:'stretch'},
   // Figma (measured): avatar ≈112px, overlapping the cover by ≈55px
   avatarRow: {
+    position:'absolute', top:-64, left:16,
     flexDirection:'row', alignItems:'flex-end', justifyContent:'space-between',
-    marginTop:-55, marginBottom:10,
   },
   avatarWrap: {position:'relative'},
   avatar: {
@@ -2421,8 +4251,30 @@ const s = StyleSheet.create({
     borderWidth:1, borderColor:'#E0E0E0', backgroundColor:'#FFF',
     alignItems:'center', justifyContent:'center', elevation:1, marginBottom:4,
   },
-  nameRow:     {flexDirection:'row', alignItems:'center', gap:6, marginBottom:3},
-  flagEmoji:   {fontSize:18, lineHeight:22},
+  // ProjectProfile name block: column, gap 4, Navy Blue
+  nameBlock:   {flexDirection:'column', alignItems:'flex-start', gap:4, alignSelf:'stretch'},
+  nameRow:     {flexDirection:'row', alignItems:'center', flexWrap:'wrap', gap:8},
+  flagBox:     {width:21, height:21, alignItems:'center', justifyContent:'center'},
+  flagEmoji:   {fontSize:17, lineHeight:21, textAlign:'center'},
+  // Active Mentor: padding 3/8, radius 32, gradient #084D92 → #C157DE
+  mentorTag:     {flexDirection:'row', alignItems:'flex-start', paddingVertical:3, paddingHorizontal:8, borderRadius:32},
+  // Heading/H6: Runda 10 / 500 / 14, white
+  mentorTagText: {fontFamily:'Runda-Medium', fontSize:10, fontWeight:'500', lineHeight:14, color:'#FFF'},
+  locationRow: {flexDirection:'row', alignItems:'center', flexWrap:'wrap', gap:4},
+  // Action/Action M · Light Blue
+  getInTouch:  {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#46B0E3'},
+  // Connections row: gap 10; 28px avatars, 2px white border, -8 overlap
+  hdrConnRow:    {flexDirection:'row', alignItems:'center', gap:10, alignSelf:'stretch'},
+  hdrConnPile:   {flexDirection:'row', alignItems:'flex-start'},
+  hdrConnAvatar: {width:28, height:28, borderRadius:14, borderWidth:2, borderColor:'#FFF', backgroundColor:'lightgray'},
+  hdrConnCount:  {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#0C4D91'},
+  hdrConnNames:  {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, color:'#7C86A1', alignSelf:'stretch'},
+  // Own-profile buttons: padding-top 4, gap 8; 40px pills, radius 50
+  ownActionRow:   {flexDirection:'row', alignItems:'flex-start', gap:8, alignSelf:'stretch', paddingTop:4},
+  ownEditBtn:     {flex:1, height:40, paddingVertical:12, paddingHorizontal:16, flexDirection:'row', justifyContent:'center', alignItems:'center', gap:8, borderRadius:50, borderWidth:1, borderColor:'#0C4D91', backgroundColor:'#FFF'},
+  ownEditBtnText: {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#0C4D91'},
+  ownAddBtn:      {flex:1, height:40, paddingVertical:12, paddingHorizontal:16, flexDirection:'row', justifyContent:'center', alignItems:'center', gap:8, borderRadius:50, backgroundColor:'#0C4D91'},
+  ownAddBtnText:  {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#FFF'},
   editProfileBtn: {
     flexDirection:'row', alignItems:'center', gap:6,
     borderWidth:1, borderColor:'#E0E0E0', borderRadius:20,
@@ -2432,12 +4284,242 @@ const s = StyleSheet.create({
   editProfileBtnText: {fontSize:13, color:'#192546', fontWeight:'600'},
   // Runda + sizes measured from the Figma screenshot (name ≈20, designation and
   // location ≈16, bio 13/18) — approximate; confirm in Dev Mode.
-  name:        {fontFamily:'Runda-Bold', fontSize:20, fontWeight:'700', color:'#192647', letterSpacing:0.09},
-  designation: {fontFamily:'Runda-Normal', fontSize:16, color:'#192546', marginBottom:2},
-  location:    {fontFamily:'Runda-Normal', fontSize:16, color:'#8F9098', marginBottom:5},
-  bioText:     {fontFamily:'Runda-Normal', fontSize:13, color:'#192546', lineHeight:18, marginBottom:10},
+  // ProjectProfile · chip bar: outer padding 8/16; white box radius 22,
+  // padding 6, gap 4, shadow; 32px Dark Blue pill radius 16; Heading/H4 labels
+  chipBarOuter: {flexDirection:'row', alignItems:'flex-start', alignSelf:'stretch', paddingVertical:8, paddingHorizontal:16, marginTop:8},
+  chipBarBox: {
+    flex:1, borderRadius:22, backgroundColor:'#FFF', padding:6,
+    shadowColor:'#000', shadowOffset:{width:0, height:0}, shadowOpacity:0.15, shadowRadius:4.1, elevation:3,
+  },
+  chipBarRow:  {flexDirection:'row', alignItems:'center', gap:4},
+  chipPill:    {position:'absolute', top:0, height:32, borderRadius:16, backgroundColor:'#0C4D91'},
+  chip:        {height:32, paddingHorizontal:12, justifyContent:'center', alignItems:'center'},
+  chipLabel:       {fontFamily:'Runda-Medium', fontSize:14, fontWeight:'500', color:'#192546'},
+  chipLabelActive: {color:'#FFF'},
+
+  // ProjectProfile · shared section card (Specialities and the sections
+  // that follow): 358 wide = 16px side margins
+  ppSectionWrap:   {paddingHorizontal:16, paddingTop:8, paddingBottom:16},
+  ppCard: {
+    flexDirection:'column', alignItems:'flex-start', alignSelf:'stretch', gap:12,
+    padding:16, borderRadius:8, backgroundColor:'#FFF',
+    shadowColor:'#000', shadowOffset:{width:0, height:0}, shadowOpacity:0.15, shadowRadius:4.1, elevation:3,
+  },
+  ppCardHeader:    {flexDirection:'row', alignItems:'center', alignSelf:'stretch', gap:8},
+  ppCardTitleWrap: {flex:1, flexDirection:'row', alignItems:'baseline', gap:8},
+  // Heading/H2
+  ppCardTitle:     {fontFamily:'Runda-Bold', fontSize:18, fontWeight:'700', letterSpacing:0.09, color:'#192546'},
+  ppEditBtn:       {width:32, height:32, justifyContent:'center', alignItems:'center', flexShrink:0},
+  ppTagsRow:       {flexDirection:'row', flexWrap:'wrap', alignItems:'flex-start', alignContent:'flex-start', gap:8, alignSelf:'stretch'},
+  ppTag:           {paddingVertical:8, paddingHorizontal:14, borderRadius:24, backgroundColor:'#EEF7FC', alignItems:'flex-start'},
+  // Action/Action M
+  ppTagText:       {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#0C4D91'},
+  // Project Experience rows
+  ppList:          {flexDirection:'column', alignItems:'flex-start', alignSelf:'stretch'},
+  ppProjectRow:    {flexDirection:'row', alignItems:'flex-start', alignSelf:'stretch', gap:12, paddingVertical:12, borderBottomWidth:1, borderBottomColor:'#F8F9FE'},
+  ppProjectThumb:  {width:48, height:48, borderRadius:10, backgroundColor:'#084D92'},
+  ppProjectText:   {flex:1, flexDirection:'column', alignItems:'flex-start'},
+  // Heading/H4 · Heading/H5 · Caption
+  ppProjectTitle:  {alignSelf:'stretch', fontFamily:'Runda-Medium', fontSize:14, fontWeight:'500', color:'#192546'},
+  ppProjectRole:   {alignSelf:'stretch', fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#192546'},
+  ppProjectMeta:   {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  ppShowAll:       {alignSelf:'stretch', flexDirection:'column', alignItems:'center', gap:12},
+  ppShowAllRow:    {flexDirection:'row', alignItems:'center', gap:4},
+  // Action/Action M · Light Blue
+  ppShowAllText:   {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#46B0E3'},
+  // Caption count next to a section title (e.g. "5 articles")
+  ppCardCount:     {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  // "View all …" link (Action M · Light Blue)
+  ppViewAll:       {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#46B0E3'},
+  // Resources slider
+  resRow:          {flexDirection:'row', alignItems:'flex-start', gap:12, paddingTop:2, paddingLeft:2, paddingRight:2, paddingBottom:6},
+  resCard:         {width:260, height:265, padding:16, flexDirection:'column', alignItems:'flex-start', gap:16, borderRadius:11.571, borderWidth:1, borderColor:'#E8E9F1', backgroundColor:'#FFF'},
+  resImg:          {alignSelf:'stretch', flex:1, borderRadius:6.943, backgroundColor:'lightgray'},
+  resTextBlock:    {alignSelf:'stretch', flexDirection:'column', alignItems:'flex-start', gap:8},
+  // Heading/H4
+  resTitle:        {alignSelf:'stretch', fontFamily:'Runda-Medium', fontSize:14, fontWeight:'500', color:'#192546'},
+  resMetaRow:      {alignSelf:'stretch', flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:8},
+  // Heading/H6 · Neutral Dark Lightest
+  resMeta:         {flexShrink:1, fontFamily:'Runda-Medium', fontSize:10, lineHeight:14, fontWeight:'500', color:'#8F9098'},
+  resArrowRing:    {width:16, height:16, borderRadius:8, borderWidth:1, borderColor:'#192546', alignItems:'center', justifyContent:'center'},
+  // Forums slider card (300 x 266, padding 16)
+  fsCard:      {width:300, height:266, padding:16, flexDirection:'column', justifyContent:'space-between', borderRadius:8, borderWidth:1, borderColor:'#E8E9F1', backgroundColor:'#FFF'},
+  fsTop:       {alignSelf:'stretch', gap:12},
+  // Heading/H3
+  fsTitle:     {alignSelf:'stretch', fontFamily:'Runda-Medium', fontSize:16, lineHeight:20, fontWeight:'500', letterSpacing:0.08, color:'#192647'},
+  // Body/Body M · Read more in Light Blue
+  fsBody:      {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:14, lineHeight:18, fontWeight:'400', color:'#192546'},
+  fsReadMore:  {fontFamily:'Runda-Normal', fontSize:14, lineHeight:18, fontWeight:'400', color:'#46B0E3'},
+  fsBottom:    {alignSelf:'stretch', gap:16},
+  fsBadgeRow:  {flexDirection:'row', alignItems:'center', gap:8},
+  // Tag: padding 4/10, radius 30, 0.5px #192647; Body XS
+  fsTag:       {paddingVertical:4, paddingHorizontal:10, borderRadius:30, borderWidth:0.5, borderColor:'#192647', justifyContent:'center', alignItems:'center'},
+  fsTagText:   {fontFamily:'Runda-Normal', fontSize:10, lineHeight:14, fontWeight:'400', color:'#192647', textAlign:'center'},
+  // Join Discussion: 36px, radius 5, gradient #084D92 29.65% → #E257E4
+  fsJoinWrap:  {alignSelf:'stretch', height:36, borderRadius:5, overflow:'hidden'},
+  fsJoinBtn:   {flex:1, flexDirection:'row', paddingHorizontal:16, justifyContent:'center', alignItems:'center', gap:8, borderRadius:5},
+  fsJoinText:  {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#FFF'},
+  // Work Experience / Education rows
+  entryTileImg:    {position:'absolute', top:0, left:0, width:48, height:48, borderRadius:8},
+  entryTile:       {width:48, height:48, borderRadius:8, backgroundColor:'#EEF7FC', justifyContent:'center', alignItems:'center', flexShrink:0, overflow:'hidden'},
+  entryTitleRow:   {alignSelf:'stretch', flexDirection:'row', alignItems:'center', flexWrap:'wrap', columnGap:8},
+  entryTitle:      {flexShrink:1, fontFamily:'Runda-Medium', fontSize:14, fontWeight:'500', color:'#192546'},
+  entrySub:        {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#192546'},
+  entryDesc:       {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#192546'},
+  currentRole:     {flexDirection:'row', alignItems:'center', gap:4},
+  currentRoleDot:  {width:6, height:6, borderRadius:3, backgroundColor:'#46B0E3'},
+  currentRoleText: {fontFamily:'Runda-Medium', fontSize:10, lineHeight:14, fontWeight:'500', color:'#0C4D91'},
+  // Courses & Certifications
+  ccSubHeader:     {alignSelf:'stretch', flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:8},
+  // Heading/H3
+  ccSubTitle:      {fontFamily:'Runda-Medium', fontSize:16, lineHeight:20, fontWeight:'500', letterSpacing:0.08, color:'#192546'},
+  ccFill:          {position:'absolute', top:0, left:0, right:0, bottom:0, width:'100%', height:'100%'},
+  ccCourse:        {width:300, height:140, flexDirection:'row', alignItems:'flex-start', borderRadius:8, borderWidth:1, borderColor:'#E8E9F1', backgroundColor:'#FFF', overflow:'hidden'},
+  ccCourseImg:     {width:104, alignSelf:'stretch', flexShrink:0, justifyContent:'center', alignItems:'center', overflow:'hidden'},
+  ccCourseText:    {flex:1, alignSelf:'stretch', paddingVertical:14, paddingHorizontal:12, flexDirection:'column', justifyContent:'space-between', alignItems:'flex-start'},
+  ccTitleBlock:    {alignSelf:'stretch', gap:6},
+  // Heading/H4
+  ccTitle:         {alignSelf:'stretch', fontFamily:'Runda-Medium', fontSize:14, fontWeight:'500', color:'#192546'},
+  ccCourseRule:    {width:43, height:2, borderRadius:1, backgroundColor:'#46B0E3'},
+  ccMetaBlock:     {alignSelf:'stretch', gap:4},
+  ccCert:          {width:280, height:219, flexDirection:'row', alignItems:'stretch', borderRadius:8, borderWidth:1, borderColor:'#E8E9F1', backgroundColor:'#FFF', overflow:'hidden'},
+  ccCertImg:       {width:104, alignSelf:'stretch', flexShrink:0, overflow:'hidden'},
+  ccCertText:      {flex:1, padding:12, flexDirection:'column', justifyContent:'space-between', gap:8},
+  ccCertTop:       {alignSelf:'stretch', gap:6},
+  ccCertTitleRow:  {alignSelf:'stretch', flexDirection:'row', alignItems:'flex-start', gap:6},
+  // Body/Body S · Neutral Dark Lightest
+  ccCertDesc:      {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#8F9098'},
+  // Heading/H5 · Light Blue
+  ccCertStatus:    {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#46B0E3'},
+  ccCertBtn:       {alignSelf:'stretch', paddingVertical:12, paddingHorizontal:16, flexDirection:'row', justifyContent:'center', alignItems:'center', gap:8, borderRadius:5, backgroundColor:'#0C4D91'},
+  ccCertBtnText:   {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#FFF'},
+  // Mentorship
+  // "Open to mentoring" label: padding 4/10, gap 6, radius 24, #EEF7FC
+  mpStatus:        {flexDirection:'row', alignItems:'center', gap:6, paddingVertical:4, paddingHorizontal:10, borderRadius:24, backgroundColor:'#EEF7FC'},
+  mpBlock:         {alignSelf:'stretch', gap:8},
+  mpDivided:       {borderTopWidth:1, borderTopColor:'#F8F9FE', paddingTop:12},
+  // Heading/H4
+  mpHeading:       {fontFamily:'Runda-Medium', fontSize:14, fontWeight:'500', color:'#192546'},
+  // Body/Body S, 4 lines
+  mpBio:           {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#192546'},
+  mpPillRow:       {flexDirection:'row', flexWrap:'wrap', gap:8},
+  // Overview pills: padding 6/10, gap 6, radius 24, 1px #F8F9FE
+  mpPill:          {flexDirection:'row', alignItems:'center', gap:6, paddingVertical:6, paddingHorizontal:10, borderRadius:24, borderWidth:1, borderColor:'#F8F9FE'},
+  mpPillText:      {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#192546'},
+  mpFormats:       {alignSelf:'stretch', gap:12},
+  mpFormat:        {alignSelf:'stretch', flexDirection:'row', alignItems:'flex-start', gap:12},
+  mpFormatIcon:    {width:36, height:36, borderRadius:8, backgroundColor:'#EEF7FC', justifyContent:'center', alignItems:'center'},
+  // Heading/H5 title; description as grey caption (per the screenshot)
+  mpFormatTitle:   {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#192546'},
+  mpFormatDesc:    {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  // Availability: padding 16, gap 12, radius 8, #F8F9FE
+  mpAvail:         {alignSelf:'stretch', padding:16, gap:12, borderRadius:8, backgroundColor:'#F8F9FE'},
+  mpAvailRow:      {alignSelf:'stretch', flexDirection:'row', gap:16},
+  mpAvailItem:     {flex:1, flexDirection:'row', alignItems:'flex-start', gap:8},
+  mpAvailLabel:    {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  mpAvailValue:    {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#192546'},
+  // Request a Call: 40px, padding 12/16, radius 50, Dark Blue
+  mpCallBtn:       {alignSelf:'stretch', height:40, paddingVertical:12, paddingHorizontal:16, flexDirection:'row', justifyContent:'center', alignItems:'center', gap:8, borderRadius:50, backgroundColor:'#0C4D91'},
+  mpCallText:      {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#FFF'},
+  // Activity
+  actCard:         {width:280, padding:16, flexDirection:'column', alignItems:'flex-start', gap:12, borderRadius:8, borderWidth:1, borderColor:'#E8E9F1', backgroundColor:'#FFF'},
+  actAuthorRow:    {alignSelf:'stretch', flexDirection:'row', alignItems:'center', gap:8},
+  actAvatar:       {width:36, height:36, borderRadius:36, backgroundColor:'lightgray'},
+  actName:         {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#192546'},
+  actNameRow:      {flexDirection:'row', alignItems:'center', gap:4},
+  actFlag:         {fontSize:12, lineHeight:16},
+  actTime:         {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  // Body/Body S, 4 lines
+  actText:         {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#192546'},
+  actImg:          {alignSelf:'stretch', height:120, borderRadius:8, backgroundColor:'lightgray'},
+  actStats:        {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  actCardWide:     {width:undefined, alignSelf:'stretch'},
+  fsCardWide:      {width:undefined, height:undefined, alignSelf:'stretch', gap:16},
+  actShowAll:      {borderTopWidth:1, borderTopColor:'#F8F9FE', paddingTop:12},
+  ppEmptyText:     {fontFamily:'Runda-Normal', fontSize:14, lineHeight:18, color:'#7C86A1', alignSelf:'stretch'},
+
+  // ProjectProfile · About card + stats bar (Figma: 358 wide = 16px side margins)
+  summaryWrap: {paddingHorizontal:16, paddingTop:16, gap:16},
+  // "Drop Shadow - Boxes": 0 0 10px -1.8px rgba(0,0,0,.15)
+  aboutCard: {
+    flexDirection:'column', alignItems:'flex-start', alignSelf:'stretch', gap:12,
+    padding:16, borderRadius:8, backgroundColor:'#FFF',
+    shadowColor:'#000', shadowOffset:{width:0, height:0}, shadowOpacity:0.15, shadowRadius:4.1, elevation:3,
+  },
+  aboutHeader: {flexDirection:'row', alignItems:'center', alignSelf:'stretch', gap:8},
+  // Heading/H2
+  aboutTitle:  {flex:1, fontFamily:'Runda-Bold', fontSize:18, fontWeight:'700', letterSpacing:0.09, color:'#192546'},
+  // Body/Body M, 4-line clamp
+  aboutText:   {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:14, lineHeight:18, fontWeight:'400', color:'#192546'},
+  statsShadow: {
+    alignSelf:'stretch', borderRadius:8, backgroundColor:'#FFF',
+    shadowColor:'#000', shadowOffset:{width:0, height:0}, shadowOpacity:0.15, shadowRadius:4.1, elevation:3,
+  },
+  // 64px tall, padding 12/0, gradient 87deg rgba(171,228,255,.85) → #FFF at 41%
+  statsBar:  {flexDirection:'row', alignItems:'center', height:64, paddingVertical:12, borderRadius:8, overflow:'hidden'},
+  statBox:   {flex:1, flexDirection:'column', alignItems:'center', gap:2},
+  statValue: {fontFamily:'Runda-Bold', fontSize:18, fontWeight:'700', letterSpacing:0.09, color:'#192546'},
+  statLabel: {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+
+  // "View as a visitor" bar
+  visitorBar:      {flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:12, paddingVertical:10, paddingHorizontal:16, backgroundColor:'#EEF7FC'},
+  visitorBarText:  {flex:1, fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, color:'#192546'},
+  visitorBarExit:  {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#0C4D91'},
+
+  designationRow:  {flexDirection:'row', alignItems:'center', flexWrap:'wrap'},
+  mentorInline:    {fontFamily:'Runda-Medium', fontSize:14, lineHeight:18, fontWeight:'500'},
+  // Visitor buttons: three to a row, so a little less side padding
+  visitorBtn:      {paddingHorizontal:8},
+
+  // ProjectProfile · empty-profile prompts
+  avatarPlaceholder: {backgroundColor:'#E6EEF7', alignItems:'center', justifyContent:'center'},
+  // Body M · Dark Blue
+  addHeadline:     {fontFamily:'Runda-Normal', fontSize:14, lineHeight:18, fontWeight:'400', color:'#0C4D91'},
+  addLocation:     {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#192546'},
+  // Caption · Dark Blue, 1 line
+  findPeople:      {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#0C4D91'},
+  // Project Experience · "Add your first project" box
+  fpBox:       {alignSelf:'stretch', padding:20, gap:16, borderRadius:8, borderWidth:1, borderColor:'#E2E6EF', backgroundColor:'#FFF', alignItems:'flex-start'},
+  // Body M · Navy
+  fpBody:      {alignSelf:'stretch', fontFamily:'Runda-Normal', fontSize:14, lineHeight:18, fontWeight:'400', color:'#192546'},
+  fpPoints:    {alignSelf:'stretch', gap:8},
+  fpPoint:     {flexDirection:'row', alignItems:'flex-start', gap:8},
+  fpPointText: {flex:1, fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  fpBtnRow:    {alignSelf:'stretch', flexDirection:'row', gap:8},
+  fpAddBtn:    {flex:1, height:40, paddingVertical:12, paddingHorizontal:16, flexDirection:'row', justifyContent:'center', alignItems:'center', gap:8, borderRadius:50, backgroundColor:'#0C4D91'},
+  fpAddText:   {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#FFF'},
+  fpBrowseBtn: {flex:1, height:40, paddingVertical:12, paddingHorizontal:16, flexDirection:'row', justifyContent:'center', alignItems:'center', gap:8, borderRadius:50, borderWidth:1, borderColor:'#0C4D91'},
+  fpBrowseText:{fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#0C4D91'},
+  // Visitor empty panel
+  vePanel:   {alignSelf:'stretch', flexDirection:'row', alignItems:'center', gap:12, padding:16, borderRadius:10, backgroundColor:'#F4F7FB'},
+  veText:    {flex:1, fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  // Empty-section panel
+  epPanel:   {alignSelf:'stretch', flexDirection:'row', alignItems:'flex-start', gap:12, padding:16, borderRadius:10, backgroundColor:'#F4F7FB'},
+  epIcon:    {width:44, height:44, borderRadius:22, backgroundColor:'#FFF', justifyContent:'center', alignItems:'center'},
+  epText:    {flex:1, alignItems:'flex-start', gap:4},
+  epTitle:   {fontFamily:'Runda-Bold', fontSize:16, fontWeight:'700', letterSpacing:0.08, color:'#192546'},
+  epDesc:    {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  epBtn:     {marginTop:8, height:40, paddingHorizontal:12, flexDirection:'row', justifyContent:'center', alignItems:'center', gap:8, borderRadius:50, borderWidth:1, borderColor:'#0C4D91'},
+  // Action M · Dark Blue
+  epBtnText: {fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500', color:'#0C4D91'},
+  // Complete your profile
+  cpCaption:       {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  cpProgressHead:  {alignSelf:'stretch', flexDirection:'row', justifyContent:'space-between', alignItems:'center'},
+  cpTrack:         {alignSelf:'stretch', height:6, borderRadius:3, backgroundColor:'#E6EEF7', overflow:'hidden'},
+  cpFill:          {height:6, borderRadius:3, backgroundColor:'#0C4D91'},
+  cpSteps:         {alignSelf:'stretch', gap:10},
+  cpStep:          {flexDirection:'row', alignItems:'center', gap:10},
+  cpCircle:        {width:18, height:18, borderRadius:9, borderWidth:1.5, borderColor:'#0C4D91', opacity:0.35},
+  cpStepDone:      {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  cpStepTodo:      {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#0C4D91'},
+
+  // Heading/H1 · Body M · Body S (ProjectProfile Figma)
+  name:        {fontFamily:'Runda-Bold', fontSize:24, fontWeight:'700', color:'#192546', letterSpacing:0.24},
+  designation: {fontFamily:'Runda-Normal', fontSize:14, lineHeight:18, fontWeight:'400', color:'#192546'},
+  location:    {fontFamily:'Runda-Normal', fontSize:12, lineHeight:16, fontWeight:'400', color:'#7C86A1'},
+  bioText:     {fontFamily:'Runda-Normal', fontSize:13, color:'#192546', lineHeight:18},
   bio:         {fontSize:13, color:'#555', lineHeight:19, marginBottom:10},
-  badgesRow:   {flexDirection:'row', alignItems:'center', marginBottom:12},
+  badgesRow:   {flexDirection:'row', alignItems:'center', alignSelf:'flex-start'},
   badgesText:  {fontFamily:'Runda-Medium', fontSize:14, color:'#46B0E3', fontWeight:'500'},
   badgesDot:   {fontFamily:'Runda-Medium', fontSize:14, color:'#46B0E3'},
   pdusText:    {fontFamily:'Runda-Normal', fontSize:14, color:'#46B0E3', fontWeight:'400'},

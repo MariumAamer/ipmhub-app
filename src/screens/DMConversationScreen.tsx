@@ -1,6 +1,7 @@
 /* eslint-disable prettier/prettier */
 import React, {useState, useEffect, useRef, useCallback, useMemo} from 'react';
 import {View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, Image, StatusBar, ActivityIndicator, Modal, Alert, KeyboardAvoidingView, ScrollView} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import {BRAND_GRADIENT} from '../config/brandGradient';
 import Svg, {Path, Circle, G, Mask, Rect} from 'react-native-svg';
@@ -51,30 +52,34 @@ const AaIcon = () => (
 );
 
 const CameraIcon = () => (
-  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
-    <Path d="M12.0291 10.2565C12.0291 10.8096 11.8176 11.34 11.4412 11.7311C11.0648 12.1222 10.5542 12.3419 10.0218 12.3419C9.48948 12.3419 8.97892 12.1222 8.60248 11.7311C8.22604 11.34 8.01456 10.8096 8.01456 10.2565C8.01456 9.70335 8.22604 9.1729 8.60248 8.7818C8.97892 8.39069 9.48948 8.17097 10.0218 8.17097C10.5542 8.17097 11.0648 8.39069 11.4412 8.7818C11.8176 9.1729 12.0291 9.70335 12.0291 10.2565ZM7.28793 4.86548C7.41287 4.60545 7.60508 4.38674 7.84298 4.23386C8.08089 4.08099 8.35508 4.00001 8.63481 4H11.4089C11.6886 4.00001 11.9628 4.08099 12.2007 4.23386C12.4386 4.38674 12.6308 4.60545 12.7558 4.86548L13.3429 6.08549H14.0364C14.5688 6.08549 15.0793 6.30521 15.4558 6.69631C15.8322 7.08742 16.0437 7.61787 16.0437 8.17097V13.3847C16.0437 13.9378 15.8322 14.4682 15.4558 14.8594C15.0793 15.2505 14.5688 15.4702 14.0364 15.4702H6.00728C5.47492 15.4702 4.96436 15.2505 4.58792 14.8594C4.21148 14.4682 4 13.9378 4 13.3847V8.17097C4 7.61787 4.21148 7.08742 4.58792 6.69631C4.96436 6.30521 5.47492 6.08549 6.00728 6.08549H6.7008L7.28793 4.86548ZM13.0328 10.2565C13.0328 9.4268 12.7155 8.63112 12.1509 8.04447C11.5862 7.45781 10.8204 7.12823 10.0218 7.12823C9.2233 7.12823 8.45746 7.45781 7.8928 8.04447C7.32814 8.63112 7.01092 9.4268 7.01092 10.2565C7.01092 11.0861 7.32814 11.8818 7.8928 12.4685C8.45746 13.0551 9.2233 13.3847 10.0218 13.3847C10.8204 13.3847 11.5862 13.0551 12.1509 12.4685C12.7155 11.8818 13.0328 11.0861 13.0328 10.2565Z" fill="#192546" />
+  // Figma composer icon (17 Dec): 24px, #192546 (alpha mask over a Navy rect
+  // in Figma, drawn here as the shape itself).
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path d="M13.8006 14.849C14.1295 14.5201 14.3474 14.1296 14.4543 13.6774C14.5612 13.2251 14.5612 12.777 14.4543 12.333C14.3474 11.889 14.1295 11.5026 13.8006 11.1737C13.4717 10.8448 13.0894 10.6228 12.6536 10.5077C12.2178 10.3926 11.778 10.3926 11.334 10.5077C10.89 10.6228 10.5035 10.8448 10.1746 11.1737C9.84575 11.5026 9.62785 11.889 9.52101 12.333C9.41408 12.777 9.41408 13.2251 9.52101 13.6774C9.62785 14.1296 9.84575 14.5201 10.1746 14.849C10.5035 15.1779 10.89 15.3999 11.334 15.515C11.778 15.6301 12.2178 15.6301 12.6536 15.515C13.0894 15.3999 13.4717 15.1779 13.8006 14.849ZM21.25 16.8223V10.2857C21.25 9.6608 21.0937 9.08114 20.7813 8.5467C20.4689 8.01225 20.0454 7.58881 19.5109 7.27636C18.9766 6.96393 18.3969 6.8077 17.7719 6.8077H17.1306L16.2179 4.95771C16.0206 4.57949 15.737 4.27526 15.3669 4.04504C14.997 3.81482 14.5899 3.69971 14.146 3.69971H9.80465C9.37712 3.69971 8.97423 3.81482 8.596 4.04504C8.21777 4.27526 7.92999 4.59593 7.73266 5.00704L6.86933 6.8077H6.22799C5.60311 6.8077 5.02344 6.96393 4.489 7.27636C3.95455 7.58881 3.53112 8.01225 3.21867 8.5467C2.90623 9.08114 2.75 9.6608 2.75 10.2857V16.8223C2.75 17.4473 2.90623 18.0269 3.21867 18.5613C3.53112 19.0958 3.95455 19.5193 4.489 19.8317C5.02344 20.1441 5.60311 20.3003 6.22799 20.3003H17.7719C18.3969 20.3003 18.9766 20.1441 19.5109 19.8317C20.0454 19.5193 20.4689 19.0958 20.7813 18.5613C21.0937 18.0269 21.25 17.4473 21.25 16.8223ZM14.886 15.9344C14.3597 16.4606 13.7472 16.8182 13.0483 17.0073C12.3494 17.1965 11.6464 17.1965 10.9393 17.0073C10.2322 16.8182 9.61553 16.4606 9.08934 15.9344C8.5631 15.4081 8.20955 14.7914 8.02866 14.0843C7.84777 13.3772 7.84777 12.666 8.02866 11.9507C8.20955 11.2353 8.5631 10.6145 9.08934 10.0884C9.61553 9.56214 10.2281 9.20859 10.927 9.02769C11.6258 8.84681 12.3289 8.84681 13.0359 9.02769C13.7431 9.20859 14.3597 9.56214 14.886 10.0884C15.4122 10.6145 15.7658 11.2353 15.9466 11.9507C16.1276 12.666 16.1276 13.3772 15.9466 14.0843C15.7658 14.7914 15.4122 15.4081 14.886 15.9344Z" fill="#192546" />
   </Svg>
 );
 
 const VideoIcon = () => (
-  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
-    <Path d="M5.26385 4.7998C4.71628 4.7998 4.19113 5.01733 3.80394 5.40452C3.41674 5.79171 3.19922 6.31686 3.19922 6.86444V13.0583C3.19922 13.6059 3.41674 14.1311 3.80394 14.5182C4.19113 14.9054 4.71628 15.123 5.26385 15.123H10.9416C11.4892 15.123 12.0143 14.9054 12.4015 14.5182C12.7887 14.1311 13.0062 13.6059 13.0062 13.0583V6.86444C13.0062 6.31686 12.7887 5.79171 12.4015 5.40452C12.0143 5.01733 11.4892 4.7998 10.9416 4.7998H5.26385Z" fill="#192546" />
-    <Path d="M15.9613 13.8385L14.5508 12.2941V7.63236L15.9613 6.088C16.4563 5.54547 17.3036 5.92955 17.3036 6.69656V13.2299C17.3036 13.9969 16.4563 14.381 15.9613 13.8385Z" fill="#192546" />
+  // Figma composer icon (17 Dec): 24px, #192546 (alpha mask over a Navy rect
+  // in Figma, drawn here as the shape itself).
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path d="M13.672 18.2068C14.128 18.2068 14.546 18.097 14.926 17.8775C15.3059 17.6579 15.6057 17.3581 15.8253 16.9782C16.0448 16.5981 16.1547 16.1801 16.1547 15.7241V8.27612C16.1547 7.82012 16.0448 7.40213 15.8253 7.02212C15.6057 6.64212 15.3059 6.34235 14.926 6.1228C14.546 5.90323 14.128 5.79346 13.672 5.79346H4.98266C4.52666 5.79346 4.10866 5.90323 3.72867 6.1228C3.34867 6.34235 3.04889 6.64212 2.82933 7.02212C2.60978 7.40213 2.5 7.82012 2.5 8.27612V15.7241C2.5 16.1801 2.60978 16.5981 2.82933 16.9782C3.04889 17.3581 3.34867 17.6579 3.72867 17.8775C4.10866 18.097 4.52666 18.2068 4.98266 18.2068H13.672ZM17.396 14.8881L19.4733 16.5855C19.7267 16.805 20.0138 16.8979 20.3346 16.8641C20.6555 16.8303 20.9299 16.6995 21.158 16.4714C21.386 16.2434 21.5 15.9606 21.5 15.6228V8.37745C21.5 8.03968 21.386 7.75679 21.158 7.52879C20.9299 7.30079 20.6555 7.1699 20.3346 7.13613C20.0138 7.10235 19.7267 7.19523 19.4733 7.41479L17.396 9.11212V14.8881Z" fill="#192546" />
   </Svg>
 );
 
 const AttachIcon = () => (
-  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
-    <Path d="M9.81941 4.53027C9.50575 5.00343 9.32641 5.55944 9.25156 6.15416L9.2441 6.21608V6.27831L9.26152 9.74108V9.7445C9.26418 10.0494 9.37907 10.342 9.58294 10.5669L9.62494 10.6107L9.66881 10.6524C9.89362 10.8563 10.186 10.9712 10.4909 10.9738V10.9735C10.5879 10.9744 10.6845 10.9635 10.7787 10.9418L10.7799 11.0551L10.7802 11.0968L10.7843 11.1378C10.8514 11.8269 11.1153 12.4365 11.5998 12.921C12.1913 13.5124 12.8848 13.7382 13.5902 13.7337V13.7344C14.2695 13.7305 14.8874 13.4604 15.4232 12.9674L15.4244 12.9661C15.4401 12.9517 15.455 12.9367 15.4702 12.9219V13.7701C15.4702 15.0019 14.4716 16.0005 13.2399 16.0005H6.23031C4.99854 16.0005 4 15.0019 4 13.7701V6.76059C4 5.52882 4.99854 4.53027 6.23031 4.53027H9.81941Z" fill="#192546" />
-    <Path d="M10.9446 4.67815C10.5358 5.04746 10.29 5.58318 10.2031 6.27326L10.2203 9.73585C10.2209 9.81042 10.2509 9.8818 10.3037 9.93453C10.3564 9.98726 10.4278 10.0173 10.5023 10.0179C10.539 10.0183 10.5753 10.0111 10.6093 9.99723C10.6432 9.98337 10.674 9.96286 10.6999 9.93695C10.7258 9.91104 10.7463 9.88022 10.7602 9.8463C10.7741 9.81238 10.7812 9.77601 10.7809 9.73937L10.7602 6.31418C10.8305 5.78348 11.0205 5.36945 11.3232 5.09639C11.7325 4.72711 12.1746 4.57504 12.6807 4.56132C13.1763 4.54789 13.6847 4.72656 14.108 5.14986C14.4344 5.47631 14.6201 5.84625 14.6721 6.26665L14.7445 11.1358C14.7147 11.4191 14.599 11.6633 14.3971 11.8498C14.1115 12.1125 13.8474 12.2168 13.5775 12.2183C13.2388 12.2206 12.9451 12.124 12.6726 11.8515C12.4558 11.6347 12.3316 11.3619 12.2979 11.0214L12.2537 6.71989C12.246 6.47284 12.28 6.31252 12.3388 6.23255C12.3821 6.17213 12.4398 6.1233 12.5065 6.09042C12.5732 6.05754 12.6473 6.04174 12.7216 6.04422C12.8679 6.04822 12.9796 6.10512 13.0825 6.23079C13.1472 6.30986 13.1849 6.40744 13.1949 6.53155L13.2422 10.4903C13.2433 10.5648 13.2736 10.6359 13.3267 10.6883C13.3797 10.7407 13.4512 10.7702 13.5258 10.7704C13.5623 10.7704 13.5985 10.7633 13.6323 10.7492C13.6577 10.7387 13.6814 10.7243 13.7025 10.7068L13.7227 10.6883C13.7484 10.6623 13.7687 10.6314 13.7823 10.5974C13.796 10.5635 13.8027 10.5271 13.8021 10.4905L13.7542 6.51219C13.7339 6.25779 13.6542 6.05077 13.5144 5.87943C13.309 5.62836 13.0432 5.49292 12.7304 5.48406C12.5668 5.47897 12.4045 5.51382 12.2574 5.58571C12.1103 5.65763 11.9829 5.76451 11.8865 5.89681C11.7414 6.09446 11.6823 6.3708 11.6937 6.72495L11.7384 11.0449C11.7864 11.5373 11.9669 11.933 12.2787 12.2449C12.6709 12.637 13.1098 12.7811 13.5876 12.778C13.996 12.7757 14.3923 12.6197 14.779 12.2638C15.0832 11.9831 15.2588 11.6125 15.3031 11.1655L15.2298 6.23475C15.1604 5.65636 14.9159 5.17054 14.5011 4.75581C13.9607 4.21545 13.3011 3.98323 12.6585 4.00094C12.0282 4.01837 11.4598 4.21322 10.9446 4.67815Z" fill="#192546" />
+  // Figma composer icon (17 Dec): 24px, #192546 (alpha mask over a Navy rect
+  // in Figma, drawn here as the shape itself).
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path d="M16.3182 4.53931C16.8975 4.53931 17.4272 4.68414 17.9071 4.9738C18.3871 5.26345 18.772 5.65656 19.0617 6.15311C19.3513 6.64966 19.4962 7.18759 19.4962 7.7669L19.3969 12.9807C19.3969 13.4938 19.2189 13.9324 18.863 14.2965C18.5072 14.6607 18.0769 14.8428 17.572 14.8428C17.0671 14.8428 16.6327 14.6565 16.2686 14.2841C15.9044 13.9118 15.7141 13.4689 15.6975 12.9559L15.7968 7.74208C15.7968 7.57656 15.8506 7.44414 15.9582 7.34484C16.0658 7.24552 16.1899 7.19587 16.3306 7.19587C16.4713 7.19587 16.5954 7.24967 16.7031 7.35725C16.8106 7.46484 16.8644 7.59311 16.8644 7.74208L16.7651 12.2855C16.7651 12.5007 16.8396 12.6869 16.9886 12.8442C17.1376 13.0014 17.3196 13.08 17.5347 13.08C17.7499 13.08 17.932 13.0055 18.081 12.8566C18.2299 12.7076 18.3127 12.5256 18.3292 12.3103L18.4285 7.74208C18.4285 7.16277 18.2258 6.67036 17.8203 6.26484C17.4147 5.85932 16.9223 5.65241 16.343 5.64414C15.7638 5.63587 15.2713 5.83863 14.8657 6.25242C14.4602 6.66621 14.2575 7.16277 14.2575 7.74208L14.1582 12.9559C14.1582 13.5683 14.3113 14.1393 14.6175 14.669C14.9237 15.1986 15.3375 15.6207 15.8589 15.9352C16.3803 16.2496 16.9472 16.407 17.5596 16.407C18.172 16.407 18.7389 16.2538 19.2603 15.9476C19.7817 15.6414 20.1913 15.2234 20.4892 14.6938C20.7872 14.1641 20.9361 13.5931 20.9361 12.9807L21.0355 7.7669C21.0355 6.90622 20.8244 6.11173 20.4023 5.38345C19.9803 4.65517 19.4093 4.07586 18.6892 3.64552C17.9692 3.21517 17.1789 3 16.3182 3C15.4575 3 14.6713 3.21103 13.9596 3.63311C13.2478 4.05517 12.6809 4.63035 12.2589 5.35862C11.8369 6.0869 11.6258 6.88139 11.6258 7.74208L11.5265 12.9311C11.5265 13.1463 11.601 13.3324 11.75 13.4897C11.8989 13.6469 12.081 13.7256 12.2961 13.7256C12.5113 13.7256 12.6975 13.6511 12.8547 13.5021C13.012 13.3531 13.0906 13.1711 13.0906 12.9559L13.1899 7.74208C13.1899 7.16277 13.3265 6.62483 13.5996 6.12828C13.8727 5.63173 14.2492 5.24276 14.7292 4.96139C15.2093 4.68 15.7389 4.53931 16.3182 4.53931ZM10.2851 7.71725C10.2851 6.3269 10.6989 5.10207 11.5265 4.04276H6.36232C5.74991 4.04276 5.18301 4.19586 4.66163 4.50207C4.14025 4.80828 3.72645 5.22208 3.42025 5.74346C3.11404 6.26484 2.96094 6.83173 2.96094 7.44414V17.5738C2.96094 18.1863 3.11404 18.7572 3.42025 19.287C3.72645 19.8166 4.14025 20.2345 4.66163 20.5407C5.18301 20.8469 5.74991 21 6.36232 21H17.3361C17.9486 21 18.5155 20.8469 19.0369 20.5407C19.5583 20.2345 19.972 19.8166 20.2782 19.287C20.5845 18.7572 20.7375 18.1863 20.7375 17.5738V16.5063C20.3072 16.9035 19.819 17.2097 19.2727 17.4248C18.7265 17.64 18.1554 17.7476 17.5596 17.7476C16.583 17.7311 15.7057 17.4621 14.9278 16.9407C14.1499 16.4194 13.5789 15.7283 13.2148 14.8676C12.9003 15.0001 12.5858 15.0662 12.2713 15.0662C11.692 15.0497 11.1954 14.8303 10.7817 14.4083C10.3678 13.9863 10.1692 13.4855 10.1858 12.9062L10.2851 7.71725Z" fill="#192546" />
   </Svg>
 );
 
 const GifIcon = () => (
-  <Svg width={20} height={20} viewBox="0 0 20 20" fill="none">
-    <Path d="M1.4082 10.1192C1.4082 7.87811 2.64961 6.19727 5.09947 6.19727C6.82426 6.19727 8.21947 6.90036 8.41722 8.72403L7.15384 8.95473C7.04398 7.99896 6.32989 7.31783 5.12144 7.31783C3.63834 7.31783 2.75947 8.2736 2.75947 10.1192C2.75947 11.9209 3.7482 12.8437 5.12144 12.8437C6.18708 12.8437 7.25271 12.2066 7.25271 11.2508V10.8663H5.35215V9.78966H8.56003V13.9094H7.43947V12.9206C6.8682 13.6347 5.95637 14.0412 4.9237 14.0412C2.86933 14.0412 1.4082 12.5801 1.4082 10.1192Z" fill="#192546" />
-    <Path d="M9.99026 6.3291H11.3196V13.9094H9.99026V6.3291Z" fill="#192546" />
-    <Path d="M17.7935 9.65783V10.7784H14.3879V13.9094H13.0586V6.3291H18.4527V7.44966H14.3879V9.65783H17.7935Z" fill="#192546" />
+  // Figma composer icon (17 Dec): 24px, #192546 (alpha mask over a Navy rect
+  // in Figma, drawn here as the shape itself).
+  <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
+    <Path d="M18.5 4.5C20.433 4.5 22 6.067 22 8V16C22 17.933 20.433 19.5 18.5 19.5H5.5C3.567 19.5 2 17.933 2 16V8C2 6.067 3.567 4.5 5.5 4.5H18.5ZM7.59961 8.78711C5.5927 8.78715 4.51274 10.1281 4.5127 12C4.5127 14.1239 5.79952 15.2127 7.40137 15.2129C8.19331 15.2129 8.91327 14.9159 9.36328 14.376V15.1055H10.5156V11.6221H7.81543V12.7021H9.13867V12.8643C9.13857 13.4942 8.49965 13.9892 7.63574 13.9893C6.70874 13.9893 5.93457 13.44 5.93457 12C5.9346 10.5151 6.61919 9.9209 7.61816 9.9209C8.53577 9.92109 8.99457 10.4971 9.05762 11.127L10.3896 10.8838C10.2095 9.36303 9.03951 8.78711 7.59961 8.78711ZM11.9385 8.89551V15.1055H13.333V8.89551H11.9385ZM14.9873 8.89551V15.1055H16.3828V12.6934H18.9932V11.5596H16.3828V10.0293H19.4873V8.89551H14.9873Z" fillRule="evenodd" clipRule="evenodd" fill="#192546" />
   </Svg>
 );
 
@@ -239,7 +244,13 @@ const DMConversationScreen = ({route, navigation}: any) => {
     recipientAvatar,
     recipientUserId,
     currentUserId,
+    // Sent by the Members screen; used for the header subtitle.
+    recipientTitle = '',
+    recipientCountry = '',
   } = route.params;
+  const headerSub = [recipientTitle, recipientCountry].filter(Boolean).join(' · ');
+  // Composer sits above the home indicator / Android nav bar (edge-to-edge).
+  const insets = useSafeAreaInsets();
 
   // Kept as state rather than read straight off route.params: sending a
   // message can come back with a *different* thread id than the one this
@@ -247,7 +258,8 @@ const DMConversationScreen = ({route, navigation}: any) => {
   // one was hidden/deleted on the server side). If we kept reloading with
   // the original id after that, the message would post successfully but
   // never show up here — it'd just look like it vanished on send.
-  const [threadId, setThreadId] = useState<number>(route.params.threadId);
+  // null = no conversation with this member yet; the first send creates it.
+  const [threadId, setThreadId] = useState<number | null>(route.params.threadId ?? null);
   const [thread, setThread] = useState<DMThreadDetail | null>(null);
   // Raw messages, not the grouped display list — kept separate so a newly
   // sent message can be appended locally and show up instantly, instead of
@@ -279,8 +291,13 @@ const DMConversationScreen = ({route, navigation}: any) => {
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
-    loadThread();
-    markThreadRead(threadId).catch(() => {});
+    if (threadId) {
+      loadThread();
+      markThreadRead(threadId).catch(() => {});
+    } else {
+      setLoading(false); // brand-new conversation: nothing to load yet
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Loads/searches Giphy whenever the picker is open and the query changes.
@@ -307,6 +324,10 @@ const DMConversationScreen = ({route, navigation}: any) => {
 
   const loadThread = async (idOverride?: number) => {
     const id = idOverride ?? threadId;
+    if (!id) {
+      setLoading(false);
+      return;
+    }
     setLoadError(false);
     try {
       const data = await getThreadDetail(id);
@@ -489,7 +510,7 @@ const DMConversationScreen = ({route, navigation}: any) => {
   };
 
   const handleDeleteSelected = async () => {
-    if (!selectedMsgIds.length) return;
+    if (!selectedMsgIds.length || !threadId) return;
     try {
       await deleteMessages(threadId, selectedMsgIds);
       setDeleteMode(false);
@@ -609,7 +630,7 @@ const DMConversationScreen = ({route, navigation}: any) => {
           <Image source={{uri: recipientAvatar}} style={c.headerAvatar} />
           <View>
             <Text style={c.headerName}>{recipientName}</Text>
-            <Text style={c.headerSub}>{'Admin at IPM'}</Text>
+            {!!headerSub && <Text style={c.headerSub}>{headerSub}</Text>}
           </View>
         </View>
         <TouchableOpacity
@@ -646,7 +667,7 @@ const DMConversationScreen = ({route, navigation}: any) => {
       ) : loadError ? (
         <View style={c.errorWrap}>
           <Text style={c.errorText}>{'Could not load this conversation.'}</Text>
-          <TouchableOpacity style={c.retryBtn} onPress={loadThread}>
+          <TouchableOpacity style={c.retryBtn} onPress={() => loadThread()}>
             <Text style={c.retryBtnText}>{'Retry'}</Text>
           </TouchableOpacity>
         </View>
@@ -660,6 +681,24 @@ const DMConversationScreen = ({route, navigation}: any) => {
           renderItem={renderItem}
           contentContainerStyle={c.messagesList}
           style={{backgroundColor: '#FFFFFF'}}
+          // Figma "Members – Chat · Mark Devlin": a new conversation opens on
+          // the member's photo, name, "title · country" and a Say hello! line.
+          ListEmptyComponent={
+            <View style={c.introWrap}>
+              {recipientAvatar ? (
+                <Image source={{uri: recipientAvatar}} style={c.introAvatar} />
+              ) : (
+                <View style={[c.introAvatar, c.msgAvatarFallback, c.introAvatarFallback]}>
+                  <Text style={c.introInitial}>{String(recipientName || '?').charAt(0).toUpperCase()}</Text>
+                </View>
+              )}
+              <Text style={[c.introName, c.introGap]}>{recipientName}</Text>
+              {!!headerSub && <Text style={[c.introText, c.introGap]}>{headerSub}</Text>}
+              <Text style={[c.introText, c.introGap]}>
+                {`This is the start of your conversation with ${String(recipientName || '').trim().split(/\s+/)[0] || 'them'}. Say hello!`}
+              </Text>
+            </View>
+          }
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() =>
             flatListRef.current?.scrollToEnd({animated: false})
@@ -691,7 +730,9 @@ const DMConversationScreen = ({route, navigation}: any) => {
       <KeyboardAvoidingView
         behavior="padding"
         keyboardVerticalOffset={0}>
-        <View style={c.composeOuter}>
+        <View style={[c.composeOuter, {paddingBottom: 4 + insets.bottom}]}>
+          {/* Message box — Figma: min 44, padding 12/16, 1px #C5C6CC, radius 5, white */}
+          <View style={c.composeBox}>
           {attachments.length > 0 && (
             <View style={c.attachmentsStrip}>
               {attachments.map(att => (
@@ -733,28 +774,39 @@ const DMConversationScreen = ({route, navigation}: any) => {
             multiline
             textAlignVertical="top"
           />
+          </View>
+          {/* Lower row — Figma: 44 tall, camera · video · attach · GIF (44x44
+              each), Send on the right. The Aa (bold) and emoji buttons aren't
+              in the Figma composer, so they're no longer shown. */}
           <View style={c.composeActionsRow}>
             <View style={c.iconsFrame}>
-              <TouchableOpacity onPress={toggleBold}><AaIcon /></TouchableOpacity>
-              <TouchableOpacity onPress={handlePickPhoto}><CameraIcon /></TouchableOpacity>
-              <TouchableOpacity onPress={handlePickVideo}><VideoIcon /></TouchableOpacity>
-              <TouchableOpacity onPress={handlePickFile}><AttachIcon /></TouchableOpacity>
-              <TouchableOpacity onPress={() => { setGifQuery(''); setShowGifPicker(true); }}><GifIcon /></TouchableOpacity>
-              <TouchableOpacity onPress={() => setShowEmojiPicker(prev => !prev)}><EmojiIcon /></TouchableOpacity>
+              <TouchableOpacity style={c.composeIconBtn} onPress={handlePickPhoto} accessibilityLabel="Add photo"><CameraIcon /></TouchableOpacity>
+              <TouchableOpacity style={c.composeIconBtn} onPress={handlePickVideo} accessibilityLabel="Add video"><VideoIcon /></TouchableOpacity>
+              <TouchableOpacity style={c.composeIconBtn} onPress={handlePickFile} accessibilityLabel="Attach file"><AttachIcon /></TouchableOpacity>
+              <TouchableOpacity style={c.composeIconBtn} onPress={() => { setGifQuery(''); setShowGifPicker(true); }} accessibilityLabel="Add GIF"><GifIcon /></TouchableOpacity>
             </View>
-            <TouchableOpacity
-              onPress={handleSend}
-              disabled={(!messageText.trim() && !attachments.length) || sending}>
-              <LinearGradient
-                {...BRAND_GRADIENT}
-                style={c.sendBtn}>
-                {sending ? (
-                  <ActivityIndicator size="small" color="#FFF" />
-                ) : (
-                  <Text style={c.sendBtnText}>{'Send'}</Text>
-                )}
-              </LinearGradient>
-            </TouchableOpacity>
+            {(() => {
+              const canSend = (!!messageText.trim() || attachments.length > 0) && !sending;
+              if (!canSend && !sending) {
+                // Disabled — Figma: #F8F9FE fill, 1px #C5C6CC border, #8F9098 text.
+                return (
+                  <View style={[c.sendBtn, c.sendBtnDisabled]}>
+                    <Text style={[c.sendBtnText, c.sendBtnTextDisabled]}>{'Send'}</Text>
+                  </View>
+                );
+              }
+              return (
+                <TouchableOpacity onPress={handleSend} disabled={!canSend}>
+                  <LinearGradient {...BRAND_GRADIENT} style={c.sendBtn}>
+                    {sending ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Text style={c.sendBtnText}>{'Send'}</Text>
+                    )}
+                  </LinearGradient>
+                </TouchableOpacity>
+              );
+            })()}
           </View>
         </View>
         {showEmojiPicker && (
@@ -960,6 +1012,17 @@ const c = StyleSheet.create({
     flex: 1,
   },
   headerAvatar: {width: 40, height: 40, borderRadius: 20},
+  // New-conversation intro — Figma (17 Dec): padding 8/16, column, centred,
+  // 6 between items (margins, not gap — unreliable on Android/Hermes here).
+  // Title and hint: Body/Body S (Runda 12 / 400 / 16), #8F9098, centred.
+  // Photo size and name style read off the frame (≈64px, Navy 16 Medium).
+  introWrap: {alignSelf: 'stretch', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 16, marginTop: 24},
+  introGap: {marginTop: 6},
+  introAvatar: {width: 64, height: 64, borderRadius: 32},
+  introAvatarFallback: {alignItems: 'center', justifyContent: 'center'},
+  introInitial: {color: '#192546', fontFamily: 'Runda-Medium', fontSize: 24},
+  introName: {color: '#192546', textAlign: 'center', fontFamily: 'Runda-Medium', fontSize: 16, lineHeight: 20},
+  introText: {color: '#8F9098', textAlign: 'center', fontFamily: 'Runda-Normal', fontSize: 12, lineHeight: 16},
   headerName: {
     fontFamily: 'Runda',
     fontSize: 16,
@@ -1166,38 +1229,48 @@ const c = StyleSheet.create({
     color: '#192546',
     textAlign: 'center',
   },
+  // Composer — Figma "Members – Chat" (17 Dec): white bar with a 1px #E8E9F1
+  // top border, padding 8/4/4/4, column, 4 between the message box and the
+  // icon row (margin, not gap).
   composeOuter: {
+    alignSelf: 'stretch',
+    flexDirection: 'column',
+    paddingTop: 8,
+    paddingHorizontal: 4,
+    paddingBottom: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#E8E9F1',
+    backgroundColor: '#FFFFFF',
+  },
+  // Inset to line up with the screen's 16px edge (as in the frame).
+  composeBox: {
+    minHeight: 44,
+    marginHorizontal: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    justifyContent: 'flex-end',
+    borderRadius: 5,
     borderWidth: 1,
     borderColor: '#C5C6CC',
-    borderRadius: 5,
-    backgroundColor: '#E8E9F1',
-    marginHorizontal: 16,
-    marginBottom: 16,
-    height: 240,
-    flexDirection: 'column',
-    justifyContent: 'flex-end',
+    backgroundColor: '#FFFFFF',
   },
   composeInput: {
-    flex: 1,
+    maxHeight: 108,
+    padding: 0,
     fontFamily: 'Runda',
     fontSize: 14,
     fontWeight: '400',
     color: '#192546',
     lineHeight: 18,
-    paddingHorizontal: 16,
-    paddingTop: 16,
     textAlignVertical: 'top',
-    backgroundColor: '#E8E9F1',
-    borderTopLeftRadius: 5,
-    borderTopRightRadius: 5,
   },
 
   // Attachment previews
+  // Inside the message box now, which has its own 12/16 padding.
   attachmentsStrip: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: 12,
-    paddingTop: 12,
+    paddingBottom: 8,
   },
   attachmentThumbWrap: {
     width: 56,
@@ -1352,34 +1425,45 @@ const c = StyleSheet.create({
     paddingVertical: 24,
   },
 
+  // Lower row — Figma: 44 tall; icons are 44x44 targets; Send 12 in from the
+  // bar's edge so it lines up with the message box.
   composeActionsRow: {
+    height: 44,
+    marginTop: 4,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 13,
-    backgroundColor: '#F9FAFB',
-    borderBottomLeftRadius: 5,
-    borderBottomRightRadius: 5,
+    alignSelf: 'stretch',
   },
   iconsFrame: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 20,
-    gap: 8,
   },
+  composeIconBtn: {
+    width: 44,
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  // Send — Figma: 36 tall, padding 12/24, radius 50; Action/Action M text.
   sendBtn: {
     height: 36,
+    marginRight: 12,
     paddingHorizontal: 24,
     borderRadius: 50,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  sendBtnDisabled: {
+    borderWidth: 1,
+    borderColor: '#C5C6CC',
+    backgroundColor: '#F8F9FE',
+  },
+  sendBtnTextDisabled: {color: '#8F9098'},
   sendBtnText: {
     color: '#FFFFFF',
-    fontFamily: 'Runda',
-    fontSize: 14,
-    fontWeight: '500',
+    fontFamily: 'Runda-Medium', // Action/Action M (12 / 500)
+    fontSize: 12,
   },
 
   // More Options Modal

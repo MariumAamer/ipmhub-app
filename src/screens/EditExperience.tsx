@@ -16,9 +16,10 @@ import {View, Text, StyleSheet, StatusBar, Alert, TouchableOpacity, Platform} fr
 import {KeyboardAwareScrollView} from 'react-native-keyboard-aware-scroll-view';
 import AppHeader from '../components/AppHeader';
 import ProfileDrawer from '../components/ProfileDrawer';
+import ConfirmPopup from '../components/ConfirmPopup';
 import {
   BackBtn, PageHeader, Field, Dropdown, Checkbox, DateRow, ImageUpload,
-  SaveBtn, AddMoreBtn, Divider, EMPLOYMENT_TYPES, LOCATION_TYPES,
+  SaveCancelRow, goBackWithToast, sh, TrashIcon, Divider, EMPLOYMENT_TYPES, LOCATION_TYPES,
   BASE, saveEditProfileExperience, pickImage,
 } from '../components/editShared';
 import {apiRequest} from '../api/apiClient';
@@ -45,11 +46,18 @@ const newEntry = (): ExpEntry => ({
   startMonth:'', startYear:'', endMonth:'', endYear:'', description:'',
 });
 
-const EditExperience = ({navigation}: any) => {
+const EditExperience = ({navigation, route}: any) => {
+  // Opened from ProjectProfile's "+" → start with a blank entry after the saved ones
+  const addNew: boolean = !!route?.params?.addNew;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [loading, setLoading]       = useState(false);
   const [userId, setUserId]         = useState<number|null>(null);
   const [entries, setEntries]       = useState<ExpEntry[]>([newEntry()]);
+  // List-then-edit: this screen edits ONE entry (route param `index`), or adds
+  // one (`addNew`). The rest are kept as loaded and saved back unchanged.
+  const editIndex: number | undefined = typeof route?.params?.index === 'number' ? route.params.index : undefined;
+  const [editId, setEditId]         = useState<string | null>(null);
+  const [isNew, setIsNew]           = useState<boolean>(!!route?.params?.addNew);
 
   useEffect(() => { loadData(); }, []);
 
@@ -73,18 +81,22 @@ const EditExperience = ({navigation}: any) => {
         description: e.description || '',
         logoUri: e.company_logo_url || undefined,
       }));
-      if (loaded.length > 0) setEntries(loaded);
+      const isNewNow = addNew && loaded.length < 5;
+      const list = isNewNow || !loaded.length ? [...loaded, newEntry()] : loaded;
+      setEntries(list);
+      setIsNew(isNewNow || !loaded.length);
+      setEditId((isNewNow || !loaded.length) ? list[list.length - 1].id : (list[editIndex ?? 0] || list[0]).id);
     } catch (e) { console.log('[EditExp] load', e); }
   };
 
   const update = (id: string, key: keyof ExpEntry, val: any) =>
     setEntries(prev => prev.map(e => e.id === id ? {...e, [key]: val} : e));
 
-  const handleSave = async () => {
+  const handleSave = async (list: ExpEntry[] = entries, deleted = false) => {
     if (!userId) return;
     setLoading(true);
     try {
-      const payload = entries.slice(0, 5).map(entry => {
+      const payload = list.slice(0, 5).map(entry => {
         const e: any = {
           job_title: entry.jobTitle,
           company: entry.company,
@@ -110,12 +122,20 @@ const EditExperience = ({navigation}: any) => {
       });
 
       await saveEditProfileExperience(userId, payload);
-      Alert.alert('Success', 'Experience saved!');
-      navigation?.goBack();
+      goBackWithToast(navigation, deleted ? 'Experience deleted' : 'Your experience has been saved');
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Failed to save.');
     } finally { setLoading(false); }
   };
+
+  // Figma "Delete this experience?" pop-up (DS Feedback/Confirm Pop-up).
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirmDelete = () => setConfirmOpen(true);
+  const doDelete = () => {
+    setConfirmOpen(false);
+    handleSave(entries.filter(e => e.id !== editId), true);
+  };
+  const shown = editId ? entries.filter(e => e.id === editId) : entries.slice(0, 1);
 
   return (
     <View style={st.container}>
@@ -129,9 +149,9 @@ const EditExperience = ({navigation}: any) => {
         keyboardOpeningTime={0}
         keyboardShouldPersistTaps="handled">
         <BackBtn onPress={() => navigation?.goBack()} />
-        <PageHeader title="Experience" subtitle="Add your current and previous roles, companies, and achievements." />
+        <PageHeader title={isNew ? 'Add experience' : 'Edit experience'} />
 
-        {entries.map((entry, idx) => (
+        {shown.map((entry, idx) => (
           <View key={entry.id}>
             {idx > 0 && (
               <>
@@ -187,11 +207,23 @@ const EditExperience = ({navigation}: any) => {
           </View>
         ))}
 
-        {entries.length < 5 && <AddMoreBtn onPress={() => setEntries(p => [...p, newEntry()])} />}
-        <SaveBtn onPress={handleSave} loading={loading} />
+        {!isNew ? (
+          <TouchableOpacity style={sh.deleteRow} onPress={confirmDelete} activeOpacity={0.7}>
+            <TrashIcon />
+            <Text style={sh.deleteRowText}>{'Delete experience'}</Text>
+          </TouchableOpacity>
+        ) : null}
+        <SaveCancelRow onSave={() => handleSave()} onCancel={() => navigation?.goBack()} loading={loading} />
         <View style={{height:40}} />
       </KeyboardAwareScrollView>
       <ProfileDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} navigation={navigation} />
+      <ConfirmPopup
+        visible={confirmOpen}
+        title="Delete this experience?"
+        message="This can't be undone."
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={doDelete}
+      />
     </View>
   );
 };

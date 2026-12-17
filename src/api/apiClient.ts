@@ -1,4 +1,6 @@
+import {Platform} from 'react-native';
 import {getCachedCredentials} from './credentialsCache';
+import {APP_VERSION} from '../config/appVersion';
 
 export const BASE_URL = 'https://hub.instituteprojectmanagement.com/wp-json';
 
@@ -80,6 +82,9 @@ export const apiRequest = async (
   const token = await getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    // Lets the Hub tell this app version from older ones (see config/appVersion.ts)
+    'X-App-Version': APP_VERSION,
+    'X-App-Platform': Platform.OS,
     ...(token ? {Authorization: `Bearer ${token}`} : {}),
   };
   // React Native's fetch has no default timeout, so a stalled connection

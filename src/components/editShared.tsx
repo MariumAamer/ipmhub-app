@@ -40,7 +40,7 @@
  *   every Edit* screen/OptionPicker that imports BackBtn from here picks
  *   up the canonical Figma-exact icon automatically.
  */
-import React, {useState} from 'react';
+import React, {useState, useEffect} from 'react';
 import {
   View, Text, TextInput, TouchableOpacity,
   StyleSheet, Image, ActivityIndicator, ScrollView,
@@ -98,10 +98,10 @@ export const BackBtn = ({onPress}: {onPress: () => void}) => (
 );
 
 // ─── Page header — H2 + description ──────────────────────────────────────────
-export const PageHeader = ({title, subtitle}: {title: string; subtitle: string}) => (
+export const PageHeader = ({title, subtitle}: {title: string; subtitle?: string}) => (
   <View style={sh.pageHeader}>
     <Text style={sh.pageTitle}>{title}</Text>
-    <Text style={sh.pageSub}>{subtitle}</Text>
+    {subtitle ? <Text style={sh.pageSub}>{subtitle}</Text> : null}
   </View>
 );
 
@@ -115,18 +115,23 @@ const FieldLabel = ({label, required, info}: {label: string; required?: boolean;
 );
 
 // ─── Text field ───────────────────────────────────────────────────────────────
+// ─── Inline validation (Figma): red 1.5px border + "This field is required" ──
+export const REQUIRED_MSG = 'This field is required';
+export const ErrorText = ({text}: {text?: string}) =>
+  text ? <Text style={sh.errorText}>{text}</Text> : null;
+
 export const Field = ({
   label, value, onChangeText, placeholder, required,
-  multiline, info, keyboardType,
+  multiline, info, keyboardType, error,
 }: {
   label: string; value: string; onChangeText: (t: string) => void;
   placeholder?: string; required?: boolean; multiline?: boolean;
-  info?: boolean; keyboardType?: any;
+  info?: boolean; keyboardType?: any; error?: string;
 }) => (
   <View style={sh.fieldWrap}>
     {label ? <FieldLabel label={label} required={required} info={info} /> : null}
     <TextInput
-      style={[sh.input, multiline && sh.inputMulti]}
+      style={[sh.input, multiline && sh.inputMulti, !!error && sh.inputError]}
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder || ''}
@@ -135,6 +140,7 @@ export const Field = ({
       keyboardType={keyboardType}
       textAlignVertical={multiline ? 'top' : 'center'}
     />
+    <ErrorText text={error} />
   </View>
 );
 
@@ -145,16 +151,18 @@ const Chevron = () => <ChevronDownIcon color="#192546" />;
 // Still a local inline picker (short static option lists) — only the
 // Country/Specialities searchable pickers moved to a full page.
 export const Dropdown = ({
-  label, value, options, onSelect, required, placeholder,
+  label, value, options, onSelect, required, placeholder, error, bare,
 }: {
   label: string; value: string; options: string[];
   onSelect: (v: string) => void; required?: boolean; placeholder?: string;
+  error?: string; // message under the box; '' or ' ' = red border only
+  bare?: boolean; // no bottom margin (used inside rows)
 }) => {
   const [open, setOpen] = useState(false);
   return (
-    <View style={sh.fieldWrap}>
+    <View style={bare ? null : sh.fieldWrap}>
       {label ? <FieldLabel label={label} required={required} /> : null}
-      <TouchableOpacity style={sh.dropdown} onPress={() => setOpen(o => !o)}>
+      <TouchableOpacity style={[sh.dropdown, error !== undefined && sh.inputError]} onPress={() => setOpen(o => !o)}>
         <Text style={[sh.dropdownText, !value && {color: C.hint}]}>
           {value || placeholder || 'Please Select'}
         </Text>
@@ -185,6 +193,7 @@ export const Dropdown = ({
           </ScrollView>
         </View>
       )}
+      {error && error.trim() ? <ErrorText text={error} /> : null}
     </View>
   );
 };
@@ -193,11 +202,11 @@ export const Dropdown = ({
 // Opens a full-page OptionPicker screen instead of an in-place modal.
 // `navigation` is now required — every call site needs to pass it through.
 export const SearchableDropdown = ({
-  label, value, options, onSelect, placeholder, required, showFlags, navigation, pickerTitle,
+  label, value, options, onSelect, placeholder, required, showFlags, navigation, pickerTitle, error,
 }: {
   label: string; value: string; options: string[];
   onSelect: (v: string) => void; placeholder?: string;
-  required?: boolean; showFlags?: boolean; navigation: any; pickerTitle?: string;
+  required?: boolean; showFlags?: boolean; navigation: any; pickerTitle?: string; error?: string;
 }) => {
   const openPicker = () => {
     navigation?.navigate('OptionPicker', {
@@ -212,7 +221,7 @@ export const SearchableDropdown = ({
   return (
     <View style={sh.fieldWrap}>
       {label ? <FieldLabel label={label} required={required} /> : null}
-      <TouchableOpacity style={sh.dropdown} onPress={openPicker}>
+      <TouchableOpacity style={[sh.dropdown, !!error && sh.inputError]} onPress={openPicker}>
         <View style={{flexDirection:'row', alignItems:'center', gap:8, flex:1}}>
           {showFlags && value && COUNTRY_FLAGS[value]
             ? <Text style={{fontSize:18}}>{COUNTRY_FLAGS[value]}</Text>
@@ -225,6 +234,7 @@ export const SearchableDropdown = ({
         {/* Arrow disappears once a value is selected */}
         {!value && <Chevron />}
       </TouchableOpacity>
+      <ErrorText text={error} />
     </View>
   );
 };
@@ -235,23 +245,45 @@ const MONTHS = ['January','February','March','April','May','June',
 const YEARS  = Array.from({length: 50}, (_, i) => String(new Date().getFullYear() - i));
 
 export const DateRow = ({
-  label, month, year, onMonth, onYear, required,
+  label, month, year, onMonth, onYear, required, monthError, yearError,
 }: {
   label: string; month: string; year: string;
   onMonth: (m: string) => void; onYear: (y: string) => void; required?: boolean;
+  monthError?: string; yearError?: string;
 }) => (
   <View style={sh.fieldWrap}>
     {label ? <FieldLabel label={label} required={required} /> : null}
     <View style={{flexDirection:'row', gap:12}}>
       <View style={{flex:1}}>
-        <Dropdown label="" value={month} options={MONTHS} onSelect={onMonth} placeholder="Month" />
+        <Dropdown label="" bare value={month} options={MONTHS} onSelect={onMonth} placeholder="Month" error={monthError} />
       </View>
       <View style={{flex:1}}>
-        <Dropdown label="" value={year} options={YEARS} onSelect={onYear} placeholder="Year" />
+        <Dropdown label="" bare value={year} options={YEARS} onSelect={onYear} placeholder="Year" error={yearError} />
       </View>
     </View>
   </View>
 );
+
+// ─── Back to the previous screen with a toast ────────────────────────────────
+// Hands {savedToast: {message, ts}} to the screen we return to; that screen
+// shows it with SuccessToast via useSavedToast(route).
+export const goBackWithToast = (navigation: any, message: string) => {
+  const st = navigation?.getState?.();
+  const routes: any[] = st?.routes || [];
+  const idx = typeof st?.index === 'number' ? st.index : routes.length - 1;
+  const prev = routes[idx - 1];
+  if (prev) {
+    navigation.navigate({name: prev.name, key: prev.key, params: {...(prev.params || {}), savedToast: {message, ts: Date.now()}}, merge: true});
+  } else {
+    navigation?.goBack?.();
+  }
+};
+export const useSavedToast = (route: any): [string | null, () => void] => {
+  const [msg, setMsg] = useState<string | null>(null);
+  const t = route?.params?.savedToast;
+  useEffect(() => { if (t?.message) setMsg(t.message); }, [t?.ts]);
+  return [msg, () => setMsg(null)];
+};
 
 // ─── Checkbox ─────────────────────────────────────────────────────────────────
 export const Checkbox = ({label, value, onToggle}: {
@@ -304,9 +336,34 @@ export const SaveBtn = ({onPress, loading}: {onPress: () => void; loading?: bool
   <TouchableOpacity style={sh.saveBtn} onPress={onPress} disabled={loading}>
     {loading
       ? <ActivityIndicator color="#FFF" />
-      : <Text style={sh.saveBtnText}>{'Save Changes'}</Text>
+      : <Text style={sh.saveBtnText}>{'Save changes'}</Text>
     }
   </TouchableOpacity>
+);
+
+// ─── Cancel + Save changes (Figma, Profile edit) ─────────────────────────────
+// Two equal buttons, 40px tall, radius 5: outlined Cancel, filled Save changes.
+export const SaveCancelRow = ({onSave, onCancel, loading, saveLabel, saveDisabled}: {
+  onSave: () => void; onCancel: () => void; loading?: boolean;
+  saveLabel?: string; saveDisabled?: boolean;
+}) => (
+  <View style={sh.scRow}>
+    <TouchableOpacity style={[sh.scBtn, sh.scCancel]} onPress={onCancel} activeOpacity={0.7} disabled={loading}>
+      <Text style={sh.scCancelText}>{'Cancel'}</Text>
+    </TouchableOpacity>
+    <TouchableOpacity style={[sh.scBtn, sh.scSave, saveDisabled && {opacity: 0.5}]} onPress={onSave} activeOpacity={0.85} disabled={loading || saveDisabled}>
+      {loading ? <ActivityIndicator color="#FFF" size="small" /> : <Text style={sh.scSaveText}>{saveLabel || 'Save changes'}</Text>}
+    </TouchableOpacity>
+  </View>
+);
+
+// ─── "Delete experience" etc. — 24px red circle with a white bin (Figma) ──────
+export const TrashIcon = () => (
+  <View style={sh.deleteCircle}>
+    <Svg width={16} height={16} viewBox="0 0 16 16" fill="none">
+      <Path fill="#FFF" d="M9.408 2.992C9.504 2.992 9.584 3.02933 9.648 3.104C9.712 3.168 9.744 3.24267 9.744 3.328V3.712H6.688V3.328C6.688 3.24267 6.72533 3.168 6.8 3.104C6.864 3.02933 6.93866 2.992 7.024 2.992H9.408ZM10.752 3.712V3.328C10.752 2.96533 10.624 2.656 10.368 2.4C10.1013 2.13333 9.78133 2 9.408 2H7.024C6.66133 2 6.352 2.128 6.096 2.384C5.82933 2.64 5.696 2.95467 5.696 3.328V3.712H3.168C3.02933 3.712 2.912 3.76 2.816 3.856C2.72 3.952 2.672 4.06933 2.672 4.208C2.672 4.34667 2.72 4.464 2.816 4.56C2.912 4.656 3.02933 4.704 3.168 4.704H3.856L4.336 12.128C4.35733 12.48 4.464 12.8 4.656 13.088C4.83733 13.3653 5.07733 13.5893 5.376 13.76C5.67466 13.92 5.99466 14 6.336 14H10.096C10.448 14 10.7733 13.92 11.072 13.76C11.36 13.5893 11.6 13.36 11.792 13.072C11.9733 12.784 12.0747 12.4693 12.096 12.128L12.592 4.704H13.28C13.4187 4.704 13.536 4.656 13.632 4.56C13.728 4.464 13.776 4.34667 13.776 4.208C13.776 4.06933 13.728 3.952 13.632 3.856C13.536 3.76 13.4187 3.712 13.28 3.712H10.752ZM4.864 4.896H11.568L11.104 12.064C11.0933 12.3307 10.992 12.5547 10.8 12.736C10.5973 12.9067 10.3627 12.992 10.096 12.992H6.336C6.06933 12.992 5.84 12.9067 5.648 12.736C5.456 12.5547 5.35466 12.3307 5.344 12.064L4.864 4.896ZM7.104 6.864C6.96533 6.864 6.848 6.912 6.752 7.008C6.64533 7.104 6.592 7.22133 6.592 7.36V10.784C6.592 10.9227 6.64533 11.04 6.752 11.136C6.848 11.232 6.96533 11.28 7.104 11.28C7.24266 11.28 7.36 11.232 7.456 11.136C7.552 11.04 7.6 10.9227 7.6 10.784V7.36C7.6 7.22133 7.552 7.104 7.456 7.008C7.36 6.912 7.24266 6.864 7.104 6.864ZM9.84 7.36C9.84 7.22133 9.792 7.104 9.696 7.008C9.6 6.912 9.48266 6.864 9.344 6.864C9.20533 6.864 9.088 6.912 8.992 7.008C8.896 7.104 8.848 7.22133 8.848 7.36V10.784C8.848 10.9227 8.896 11.04 8.992 11.136C9.088 11.232 9.20533 11.28 9.344 11.28C9.48266 11.28 9.6 11.232 9.696 11.136C9.792 11.04 9.84 10.9227 9.84 10.784V7.36Z" />
+    </Svg>
+  </View>
 );
 
 // ─── Add more button ──────────────────────────────────────────────────────────
@@ -328,10 +385,19 @@ export const AddMoreBtn = ({onPress}: {onPress: () => void}) => (
 // Used by EditProject.tsx (and anywhere else that needs to attach
 // specialities to a sub-entry) — opens the full-page OptionPicker rather
 // than the old inline free-text input.
+const SpecialityPlusIcon = () => (
+  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
+    <Path
+      d="M6.25203 2.37591C6.25203 2.27191 6.21603 2.18391 6.14403 2.11191C6.07203 2.03991 5.98403 2.00391 5.88003 2.00391C5.77603 2.00391 5.68803 2.03991 5.61603 2.11191C5.53603 2.18391 5.49603 2.27191 5.49603 2.37591V5.49591H2.37603C2.27203 5.49591 2.18403 5.53591 2.11203 5.61591C2.04003 5.68791 2.00403 5.77591 2.00403 5.87991C2.00403 5.98391 2.04003 6.07191 2.11203 6.14391C2.18403 6.21591 2.27203 6.25191 2.37603 6.25191H5.49603V9.37191C5.49603 9.47591 5.53603 9.56391 5.61603 9.63591C5.68803 9.70791 5.77603 9.74391 5.88003 9.74391C5.98403 9.74391 6.07203 9.70791 6.14403 9.63591C6.21603 9.56391 6.25203 9.47591 6.25203 9.37191V6.25191H9.37203C9.47603 6.25191 9.56803 6.21591 9.64803 6.14391C9.72003 6.07191 9.75603 5.98391 9.75603 5.87991C9.75603 5.76791 9.72003 5.67591 9.64803 5.60391C9.57603 5.53191 9.48403 5.49591 9.37203 5.49591H6.25203V2.37591Z"
+      fill="#192546"
+    />
+  </Svg>
+);
+
 export const AddSpecialityBtn = ({onPress, label}: {onPress: () => void; label?: string}) => (
   <TouchableOpacity style={sh.addSpecialityBtn} onPress={onPress} activeOpacity={0.7}>
     <Text style={sh.addSpecialityBtnText}>{label || 'Add Speciality'}</Text>
-    <Text style={sh.addSpecialityPlus}>{'+'}</Text>
+    <SpecialityPlusIcon />
   </TouchableOpacity>
 );
 
@@ -476,12 +542,29 @@ export const sh = StyleSheet.create({
     flexDirection:'row', alignItems:'center', justifyContent:'center', gap:8,
     height:38, paddingHorizontal:16, paddingVertical:12,
     borderRadius:100, borderWidth:1, borderColor:C.navy,
-    alignSelf:'stretch',
+    alignSelf:'flex-start', // Figma: hugs "Add Speciality +"
   },
   addSpecialityBtnText: {color:C.navy, fontSize:12, fontFamily:'Runda-Medium'},
   addSpecialityPlus:    {color:C.navy, fontSize:16, fontFamily:'Runda-Medium'},
 
   divider: {height:1, backgroundColor:'#F0F0F0', marginVertical:20},
+
+  // Inline validation — border Support-Error-Medium, text Support-Error-Dark (Body XS)
+  inputError: {borderWidth:1.5, borderColor:'#FF616D', borderRadius:5},
+  errorText: {
+    color:'#ED3241', fontFamily:'Inter', fontSize:10, fontWeight:'400',
+    lineHeight:14, letterSpacing:0.15, marginTop:4,
+  },
+
+  scRow:    {flexDirection:'row', gap:12, marginTop:8, marginBottom:16},
+  deleteCircle: {width:24, height:24, borderRadius:66.667, backgroundColor:'#ED3241', alignItems:'center', justifyContent:'center'},
+  deleteRow:    {flexDirection:'row', alignItems:'center', gap:8, alignSelf:'flex-start', marginTop:4, marginBottom:16},
+  deleteRowText:{color:'#ED3241', fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500'},
+  scBtn:    {flex:1, height:40, paddingHorizontal:16, borderRadius:5, alignItems:'center', justifyContent:'center'},
+  scCancel: {borderWidth:1, borderColor:C.blueDark, backgroundColor:C.white},
+  scSave:   {backgroundColor:C.blueDark},
+  scCancelText: {color:C.blueDark, fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500'},
+  scSaveText:   {color:C.white, fontFamily:'Runda-Medium', fontSize:12, fontWeight:'500'},
 
   searchBarWrap: {
     flexDirection:'row', alignItems:'center', gap:14,
@@ -554,6 +637,7 @@ export const saveXProfileFields = async (
 export const saveEditProfileBasic = (userId: number, data: {
   first_name?: string; last_name?: string; headline?: string; company?: string;
   linkedin?: string; country?: string; about?: string;
+  industry?: string; years_of_experience?: number; // industry = edit-profile/options value; years 0–60
 }) => apiRequest(`${BASE}/custom/v1/edit-profile/basic`, 'POST', {user_id: userId, ...data});
 // NOTE: the live route list (GET /wp-json/custom/v1) shows /edit-profile is
 // GET-only and the basic-details save is POST/PUT/PATCH /edit-profile/basic.
@@ -565,6 +649,59 @@ export const saveEditProfileExperience = (userId: number, entries: any[]) =>
 
 export const saveEditProfileEducation = (userId: number, entries: any[]) =>
   apiRequest(`${BASE}/custom/v1/edit-profile/education`, 'POST', {user_id: userId, entries});
+
+// ─── edit-profile/options — {value, label} choice lists (Junaid, 2026-12-14) ──
+// Projects: industries, project_types, approaches, currencies, budget_ranges
+// (+ default_currency). Send `value` exactly (budget ranges use an en dash);
+// a value outside the list gets 400 invalid_project_choice and nothing saves.
+export interface ChoiceOpt {value: string; label: string}
+export interface EditProfileOptions {
+  industries: ChoiceOpt[];
+  project_types: ChoiceOpt[];
+  approaches: ChoiceOpt[];
+  currencies: ChoiceOpt[];
+  budget_ranges: ChoiceOpt[];
+  default_currency: string;
+}
+const toChoices = (v: unknown): ChoiceOpt[] =>
+  Array.isArray(v)
+    ? v
+        .map((o: any) => typeof o === 'string'
+          ? {value: o, label: o}
+          : {value: String(o?.value ?? o?.slug ?? o?.label ?? o?.name ?? ''), label: String(o?.label ?? o?.name ?? o?.value ?? '')})
+        .filter(o => o.value)
+    : [];
+let optionsCache: EditProfileOptions | null = null;
+export const getEditProfileOptions = async (): Promise<EditProfileOptions | null> => {
+  if (optionsCache) return optionsCache;
+  try {
+    const res: any = await apiRequest(`${BASE}/custom/v1/edit-profile/options`);
+    const o = res?.options || res?.data || res || {};
+    optionsCache = {
+      industries: toChoices(o.industries),
+      project_types: toChoices(o.project_types),
+      approaches: toChoices(o.approaches),
+      currencies: toChoices(o.currencies),
+      budget_ranges: toChoices(o.budget_ranges),
+      default_currency: String(o.default_currency || 'EUR'),
+    };
+    return optionsCache;
+  } catch (e) {
+    console.log('[editShared] options', e);
+    return null;
+  }
+};
+// value → label for display; label → value when picked; '' if unknown.
+export const choiceLabel = (opts: ChoiceOpt[], value: string) =>
+  opts.find(o => o.value === value)?.label || '';
+export const choiceValue = (opts: ChoiceOpt[], label: string) =>
+  opts.find(o => o.label === label)?.value || '';
+// Match a saved value OR label (older data may have stored either), '' if not in the list.
+export const normalizeChoice = (opts: ChoiceOpt[], v: string) => {
+  if (!v) return '';
+  const k = String(v).trim().toLowerCase();
+  return opts.find(o => o.value.toLowerCase() === k || o.label.toLowerCase() === k)?.value || '';
+};
 
 export const saveEditProfileProjects = (userId: number, entries: any[]) =>
   apiRequest(`${BASE}/custom/v1/edit-profile/projects`, 'POST', {user_id: userId, entries});

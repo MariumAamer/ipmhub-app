@@ -17,12 +17,17 @@
  *   />
  *
  * Auto-hides after `duration` ms (default 3000) and calls onHide.
+ *
+ * Optional action (e.g. PM Directory's "View deleted · Undo"): pass
+ * `actionLabel` + `onAction`. The label is Figma Action/Action L in Light
+ * Blue #46B0E3, on the right; the toast then accepts taps (only the action
+ * is pressable — the rest of the screen stays usable).
  * `gap` is avoided on purpose (unreliable on Android/Hermes) — spacing is
  * done with margins to match the Figma gap of 8.
  */
 
 import React, {useEffect, useRef} from 'react';
-import {Animated, StyleSheet, Text, View} from 'react-native';
+import {Animated, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import Svg, {Circle, Path} from 'react-native-svg';
 
 const NAVY = '#192546';
@@ -83,6 +88,9 @@ interface SuccessToastProps {
    * height (~44) so content doesn't jump when the toast appears.
    */
   inline?: boolean;
+  /** Optional button on the right, e.g. "Undo". */
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 const SuccessToast = ({
@@ -93,7 +101,10 @@ const SuccessToast = ({
   bottomOffset = 24,
   inline = false,
   variant = 'success',
+  actionLabel,
+  onAction,
 }: SuccessToastProps) => {
+  const hasAction = !!actionLabel && !!onAction;
   const opacity = useRef(new Animated.Value(0)).current;
   const onHideRef = useRef(onHide);
   onHideRef.current = onHide;
@@ -122,19 +133,24 @@ const SuccessToast = ({
         {variant === 'info' ? <InfoIcon /> : variant === 'error' ? <ErrorIcon /> : <CheckIcon />}
       </View>
       <Text style={[s.text, variant !== 'success' && s.textInfo]}>{message}</Text>
+      {hasAction && (
+        <TouchableOpacity onPress={onAction} hitSlop={{top: 10, bottom: 10, left: 10, right: 10}} style={s.actionBtn}>
+          <Text style={s.actionText}>{actionLabel}</Text>
+        </TouchableOpacity>
+      )}
     </Animated.View>
   );
 
   if (inline) {
     return (
-      <View style={s.inline} pointerEvents="none">
+      <View style={s.inline} pointerEvents={hasAction ? 'box-none' : 'none'}>
         {body}
       </View>
     );
   }
 
   return (
-    <View style={[s.overlay, {bottom: bottomOffset}]} pointerEvents="none">
+    <View style={[s.overlay, {bottom: bottomOffset}]} pointerEvents={hasAction ? 'box-none' : 'none'}>
       {body}
     </View>
   );
@@ -174,6 +190,9 @@ const s = StyleSheet.create({
   },
   // Figma Body/Body M (info + error toasts): Runda 400, 14/18, #FFF
   textInfo: {fontFamily: 'Runda-Normal', fontSize: 14, lineHeight: 18},
+  // Action — Figma Action/Action L: Runda 500, 14, Light Blue #46B0E3.
+  actionBtn: {marginLeft: 8},
+  actionText: {color: '#46B0E3', fontFamily: 'Runda-Medium', fontSize: 14},
 });
 
 export default SuccessToast;

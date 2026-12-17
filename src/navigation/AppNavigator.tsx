@@ -48,6 +48,9 @@ import MemberProfileScreen from '../screens/MemberProfileScreen';
 import ChangeProfilePhotoScreen from '../screens/ChangeProfilePhotoScreen';
 import EditProfileScreen from '../screens/EditProfileScreen';
 import EditProfileDetails from '../screens/EditProfileDetails';
+import EditAboutScreen from '../screens/EditAboutScreen';
+import EditCoverScreen from '../screens/EditCoverScreen';
+import EditSectionListScreen from '../screens/EditSectionListScreen';
 import EditExperience from '../screens/EditExperience';
 import EditEducation from '../screens/EditEducation';
 import EditCredential from '../screens/EditCredential';
@@ -79,6 +82,7 @@ import DeleteAccountResultScreen from '../screens/DeleteAccountResultScreen';
 import ScheduledDeletionSheetHost from '../components/ScheduledDeletionSheetHost';
 import DownloadMyDataScreen from '../screens/DownloadMyDataScreen';
 import HelpSupportScreen from '../screens/HelpSupportScreen';
+import SubmitEnquiryScreen from '../screens/SubmitEnquiryScreen';
 import MentorshipSupportScreen from '../screens/MentorshipSupportScreen';
 import NewDiscussionScreen from '../screens/NewDiscussionScreen';
 import OptionPickerScreen from '../screens/OptionPickerScreen';
@@ -88,14 +92,16 @@ import PDUsTrackerScreen from '../screens/PDUsTrackerScreen';
 import AddEditCPDRecordScreen from '../screens/AddEditCPDRecordScreen';
 import GlossaryScreen from '../screens/GlossaryScreen'
 import WebinarDetailScreen from '../screens/WebinarDetailScreen';
-// Not in this release — membership (IAP), PM Directory and Members.
-// Re-enable these imports and their Stack.Screens below to bring them back.
-// import PMDirectoryScreen from '../screens/PMDirectoryScreen';
-// import MembersScreen from '../screens/MembersScreen';
-// import ChoosePlanScreen from '../screens/ChoosePlanScreen';
-// import ComparePlansScreen from '../screens/ComparePlansScreen';
-// import MembershipWelcomeScreen from '../screens/MembershipWelcomeScreen';
-// import MyMembershipScreen from '../screens/MyMembershipScreen';
+import PMDirectoryScreen from '../screens/PMDirectoryScreen';
+import ProjectExperienceScreen from '../screens/ProjectExperienceScreen';
+import MemberActivityScreen from '../screens/MemberActivityScreen';
+import MemberConnectionsScreen from '../screens/MemberConnectionsScreen';
+import PMProjectDetailScreen from '../screens/PMProjectDetailScreen';
+import MembersScreen from '../screens/MembersScreen';
+import ChoosePlanScreen from '../screens/ChoosePlanScreen';
+import ComparePlansScreen from '../screens/ComparePlansScreen';
+import MembershipWelcomeScreen from '../screens/MembershipWelcomeScreen';
+import MyMembershipScreen from '../screens/MyMembershipScreen';
 
 
 const Stack = createNativeStackNavigator();
@@ -228,6 +234,12 @@ const AppNavigator = () => {
         <Stack.Screen name="ChangeProfilePhoto" component={ChangeProfilePhotoScreen} />
         <Stack.Screen name="EditProfile"      component={EditProfileScreen} />
         <Stack.Screen name="EditProfileDetails" component={EditProfileDetails} />
+        <Stack.Screen name="EditAbout" component={EditAboutScreen} />
+        <Stack.Screen name="EditCover" component={EditCoverScreen} />
+        <Stack.Screen name="EditExperienceList" component={EditSectionListScreen} />
+        <Stack.Screen name="EditEducationList"  component={EditSectionListScreen} />
+        <Stack.Screen name="EditProjectsList"   component={EditSectionListScreen} />
+        <Stack.Screen name="EditCredentialList" component={EditSectionListScreen} />
         <Stack.Screen name="EditExperience"   component={EditExperience} />
         <Stack.Screen name="EditEducation"    component={EditEducation} />
         <Stack.Screen name="EditProjects"     component={EditProject} />
@@ -260,6 +272,7 @@ const AppNavigator = () => {
   <Stack.Screen name="DownloadMyData" component={DownloadMyDataScreen} />
   <Stack.Screen name="DeleteAccountResult"component={DeleteAccountResultScreen} options={{headerShown: false, gestureEnabled: false}} />
   <Stack.Screen name="HelpSupport" component={HelpSupportScreen} />
+  <Stack.Screen name="SubmitEnquiry" component={SubmitEnquiryScreen} />
   <Stack.Screen name="MentorshipSupport" component={MentorshipSupportScreen} options={{headerShown: false}} />
   <Stack.Screen name="NewDiscussion" component={NewDiscussionScreen} />
   <Stack.Screen name="OptionPicker" component={OptionPickerScreen} />
@@ -269,12 +282,17 @@ const AppNavigator = () => {
 <Stack.Screen name="AddEditCPDRecord" component={AddEditCPDRecordScreen} />
 <Stack.Screen name="Glossary" component={GlossaryScreen} />
 <Stack.Screen name="WebinarDetail" component={WebinarDetailScreen} />
-{/* <Stack.Screen name="PMDirectory" component={PMDirectoryScreen} options={{headerShown: false}} /> */}
-{/* <Stack.Screen name="Members" component={MembersScreen} options={{headerShown: false}} /> */}
-{/* <Stack.Screen name="ChoosePlan" component={ChoosePlanScreen} options={{headerShown: false}} /> */}
-{/* <Stack.Screen name="ComparePlans" component={ComparePlansScreen} options={{headerShown: false}} /> */}
-{/* <Stack.Screen name="MembershipWelcome" component={MembershipWelcomeScreen} options={{headerShown: false}} /> */}
-{/* <Stack.Screen name="MyMembership" component={MyMembershipScreen} options={{headerShown: false}} /> */}
+<Stack.Screen name="PMDirectory" component={PMDirectoryScreen} options={{headerShown: false}} />
+<Stack.Screen name="ProjectExperienceList" component={ProjectExperienceScreen} options={{headerShown: false}} />
+<Stack.Screen name="WorkExperienceList" component={ProjectExperienceScreen} options={{headerShown: false}} />
+<Stack.Screen name="MemberActivity" component={MemberActivityScreen} options={{headerShown: false}} />
+<Stack.Screen name="MemberConnections" component={MemberConnectionsScreen} options={{headerShown: false}} />
+<Stack.Screen name="PMProjectDetail" component={PMProjectDetailScreen} options={{headerShown: false}} />
+<Stack.Screen name="Members" component={MembersScreen} options={{headerShown: false}} />
+<Stack.Screen name="ChoosePlan" component={ChoosePlanScreen} options={{headerShown: false}} />
+<Stack.Screen name="ComparePlans" component={ComparePlansScreen} options={{headerShown: false}} />
+<Stack.Screen name="MembershipWelcome" component={MembershipWelcomeScreen} options={{headerShown: false}} />
+<Stack.Screen name="MyMembership" component={MyMembershipScreen} options={{headerShown: false}} />
 
   </Stack.Navigator>
       </NavigationContainer>

@@ -1,4 +1,5 @@
 import {getCachedCredentials} from './credentialsCache';
+import {mapComment, PMComment} from './pmDirectoryApi';
 
 const BASE = 'https://hub.instituteprojectmanagement.com/wp-json';
 
@@ -213,7 +214,7 @@ export const countryFlag = (country: string): string => {
 // ─── Types ─────────────────────────────────────────────────────────────────────
 export interface FeedPost {
   id: number;
-  type: 'post' | 'forum' | 'ipm' | 'intro';
+  type: 'post' | 'forum' | 'ipm' | 'intro' | 'project';
   author: {
     id: number;
     name: string;
@@ -248,6 +249,66 @@ export interface FeedPost {
   time: string;
   rawDate: string;
   isMuted?: boolean;
+  // PMDirectory "new project" posts (component pmdirectory, type
+  // new_project) carry pm_project; every other post has null.
+  pmProject?: FeedProject | null;
+}
+
+export interface FeedProject {
+  key: string; // "{uid}-{slot}" → PMProjectDetail / comments endpoint
+  uid: number;
+  slot: number;
+  name: string; // from the post's link to ?project={key}; '' if not found
+  commentCount: number; // matches the project's comments screen
+  latestComment: PMComment | null;
+  // Card chips, if the server sends them on pm_project; otherwise the card
+  // loads them from the PM Directory listing.
+  chips?: {industry: string; approach: string; budgetLabel: string; year: string};
+}
+
+// The project name isn't in pm_project. Confirmed on activity 31797
+// (2026-12-08): content.rendered is
+//   <p><strong>{project name}</strong></p>\n<p>{description}</p>
+// and the title is "{member} added a project to the PMDirectory" (not the
+// name). So the name is the first <strong>; a link to ?project={key} is a
+// fallback in case the markup changes.
+const projectNameFrom = (html: string, key: string): string => {
+  const strong = /<strong[^>]*>([\s\S]*?)<\/strong>/i.exec(html || '');
+  if (strong) {
+    const name = stripHtml(strong[1]).trim();
+    if (name) return name;
+  }
+  const esc = key.replace(/[-]/g, '\\-');
+  const m = new RegExp(`<a[^>]+href=["'][^"']*project=${esc}(?![0-9])[^"']*["'][^>]*>([\\s\\S]*?)</a>`, 'i').exec(html || '');
+  return m ? stripHtml(m[1]).trim() : '';
+};
+
+/** Project post body without the name paragraph (the card shows the name). */
+const projectBodyFrom = (html: string): string =>
+  stripHtml((html || '').replace(/^\s*<p>\s*<strong[^>]*>[\s\S]*?<\/strong>\s*<\/p>/i, '')).trim();
+
+const mapFeedProject = (item: any, html: string): FeedProject | null => {
+  const p = item?.pm_project;
+  if (!p || typeof p !== 'object' || !p.key) return null;
+  const key = String(p.key);
+  const lc = p.latest_comment ? mapComment(p.latest_comment, null) : null;
+  return {
+    key,
+    uid: Number(p.uid) || Number(key.split('-')[0]) || 0,
+    slot: Number(p.slot) || 0,
+    name: projectNameFrom(html, key),
+    commentCount: Number(p.comment_count) || 0,
+    latestComment: lc && lc.id ? lc : null,
+    chips:
+      p.industry || p.approach || p.budget_label || p.year
+        ? {
+            industry: stripHtml(String(p.industry ?? '')),
+            approach: stripHtml(String(p.approach ?? '')),
+            budgetLabel: stripHtml(String(p.budget_label ?? '')),
+            year: String(p.year ?? ''),
+          }
+        : undefined,
+  };
 }
 
 export interface Member {
@@ -323,6 +384,8 @@ const mapActivity = (item: any): FeedPost => {
   ) {
     type = 'forum';
   }
+  const pmProject = mapFeedProject(item, renderedHtml || '');
+  if (pmProject) type = 'project';
 
   let title: string;
   let content: string;
@@ -343,6 +406,10 @@ const mapActivity = (item: any): FeedPost => {
       : (item.content_stripped || '').replace(/\\(['"])/g, '$1');
     title = '';
   }
+
+  // Project posts: the name goes on the card, so the body is just the
+  // description paragraph.
+  if (pmProject) content = projectBodyFrom(renderedHtml || '');
 
   const isLong = content.length > 180;
 
@@ -414,7 +481,7 @@ const mapActivity = (item: any): FeedPost => {
           }
         : null,
     likes: item.favorite_count ?? 0,
-    comments: item.comment_count ?? 0,
+    comments: pmProject ? pmProject.commentCount : item.comment_count ?? 0,
     liked: item.favorited ?? false,
     canLike: item.can_favorite ?? false,
     canComment: item.can_comment ?? false,
@@ -422,6 +489,7 @@ const mapActivity = (item: any): FeedPost => {
     time: formatDate(item.date),
     rawDate: item.date,
     isMuted: false,
+    pmProject,
   };
 };
 
@@ -497,7 +565,10 @@ export const toggleLike = async (
 ): Promise<void> => {
   const headers = await authHeaders();
   const res = await fetch(`${BASE}/buddyboss/v1/activity/${postId}/favorite`, {
-    method: currentlyLiked ? 'DELETE' : 'POST',
+    // Confirmed 2026-12-08 in Postman: POST is a toggle (likes, then
+    // unlikes); DELETE /activity/{id}/favorite returns 404 rest_no_route.
+    // So unliking always failed and the app rolled the like back. Always POST.
+    method: 'POST',
     headers,
   });
   // fetch() doesn't throw on 4xx/5xx — without this check, a failed

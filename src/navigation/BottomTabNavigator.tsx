@@ -86,7 +86,7 @@ const ICONS: Record<string, React.FC<{color: string}>> = {
 };
 
 // ─── Custom tab bar ───────────────────────────────────────────────────────────
-// Bottom safe-area inset was previously hardcoded per-platform
+// Bottom saf e-area inset was previously hardcoded per-platform
 // (`Platform.OS === 'ios' ? 20 : 8`), which only approximated the classic
 // iOS home-indicator height and a flat guess for Android. Neither number
 // reflects the real device: Android phones with 3-button navigation need

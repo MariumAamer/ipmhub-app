@@ -189,10 +189,14 @@ export const getResources = async (
   page = 1,
   search = '',
   categoryId: string | number | null = null,
+  authorId: string | number | null = null, // ?author={id} → only that member's resources
 ): Promise<ResourcesListResult> => {
   const headers = await authHeaders();
 
   let url = `${BASE}/items?tab=${encodeURIComponent(tab)}&page=${page}`;
+  if (authorId !== null && authorId !== '' && authorId !== undefined) {
+    url += `&author=${encodeURIComponent(String(authorId))}`;
+  }
   if (categoryId !== null && categoryId !== '' && categoryId !== undefined) {
     url += `&category=${encodeURIComponent(String(categoryId))}`;
   }

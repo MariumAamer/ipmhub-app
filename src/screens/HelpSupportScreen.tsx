@@ -1,5 +1,5 @@
 /* eslint-disable prettier/prettier */
-import React, {useState, useEffect} from 'react';
+import React, {useState, useEffect, useRef, useCallback} from 'react';
 import {
   View,
   Text,
@@ -11,12 +11,19 @@ import {
   ActivityIndicator,
   Linking,
   Modal,
+  Alert,
+  BackHandler,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
 import Svg, {Path, Circle, Mask, G, Rect} from 'react-native-svg';
 import AppHeader from '../components/AppHeader';
 import ProfileDrawer from '../components/ProfileDrawer';
 import BackButton from '../components/BackButton';
+import SuccessToast from '../components/SuccessToast';
+import ContactOptionsCard from '../components/ContactOptionsCard';
+import {getSupport, FALLBACK_CONTACTS, SupportData} from '../api/supportEnquiryApi';
+import {useSavedToast} from '../components/editShared';
 import {
   Faq,
   SupportCategory,
@@ -30,11 +37,6 @@ import {
   FaqContentBlock,
 } from '../api/supportHubApi';
 
-// Fallbacks only — real values come from page.contact.call/email (confirmed
-// via Postman 2026-09-15: page.contact.{call,email}.{display,href}), used
-// only if that ever comes back empty.
-const FALLBACK_CALL_HREF = 'tel:+35316614677';
-const FALLBACK_EMAIL_HREF = 'mailto:info@instituteprojectmanagement.com';
 
 // ─── Icons ──────────────────────────────────────────────────────────────────
 
@@ -91,29 +93,16 @@ const GreenDotIcon = () => (
   </Svg>
 );
 
-const CallIcon = () => (
-  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-    <Path
-      d="M6.49999 0.500799C6.49999 0.36819 6.55267 0.241013 6.64644 0.147245C6.74021 0.0534769 6.86739 0.000798484 6.99999 0.000798484C8.32563 0.00225428 9.59655 0.529506 10.5339 1.46687C11.4713 2.40424 11.9985 3.67516 12 5.0008C12 5.13341 11.9473 5.26058 11.8535 5.35435C11.7598 5.44812 11.6326 5.5008 11.5 5.5008C11.3674 5.5008 11.2402 5.44812 11.1464 5.35435C11.0527 5.26058 11 5.13341 11 5.0008C10.9988 3.9403 10.577 2.92357 9.8271 2.17369C9.07722 1.4238 8.06049 1.00199 6.99999 1.0008C6.86739 1.0008 6.74021 0.94812 6.64644 0.854352C6.55267 0.760584 6.49999 0.633407 6.49999 0.500799V0.500799ZM6.99999 3.0008C7.53043 3.0008 8.03913 3.21151 8.41421 3.58659C8.78928 3.96166 8.99999 4.47037 8.99999 5.0008C8.99999 5.13341 9.05267 5.26058 9.14644 5.35435C9.24021 5.44812 9.36739 5.5008 9.49999 5.5008C9.6326 5.5008 9.75978 5.44812 9.85355 5.35435C9.94732 5.26058 9.99999 5.13341 9.99999 5.0008C9.9992 4.20539 9.68287 3.44279 9.12044 2.88036C8.558 2.31792 7.7954 2.00159 6.99999 2.0008C6.86739 2.0008 6.74021 2.05348 6.64644 2.14725C6.55267 2.24101 6.49999 2.36819 6.49999 2.5008C6.49999 2.63341 6.55267 2.76058 6.64644 2.85435C6.74021 2.94812 6.86739 3.0008 6.99999 3.0008V3.0008ZM11.5465 8.3703C11.8362 8.66086 11.999 9.05446 11.999 9.4648C11.999 9.87514 11.8362 10.2687 11.5465 10.5593L11.0915 11.0838C6.99649 15.0043 -2.96851 5.0418 0.891493 0.933799L1.46649 0.433799C1.75738 0.152137 2.14746 -0.00367698 2.55235 6.59048e-05C2.95723 0.00380879 3.34437 0.166808 3.62999 0.453799C3.64549 0.469299 4.57199 1.6728 4.57199 1.6728C4.84691 1.96161 4.99995 2.34526 4.99929 2.744C4.99864 3.14274 4.84435 3.52589 4.56849 3.8138L3.98949 4.5418C4.30992 5.32036 4.78102 6.02792 5.37575 6.62385C5.97047 7.21977 6.67709 7.6923 7.45499 8.0143L8.18749 7.4318C8.47545 7.15616 8.85852 7.00205 9.25714 7.00149C9.65576 7.00093 10.0393 7.15396 10.328 7.4288C10.328 7.4288 11.531 8.3548 11.5465 8.3703ZM10.8585 9.0973C10.8585 9.0973 9.66199 8.1768 9.64649 8.1613C9.54349 8.05916 9.4043 8.00186 9.25924 8.00186C9.11419 8.00186 8.975 8.05916 8.87199 8.1613C8.85849 8.1753 7.84999 8.9788 7.84999 8.9788C7.78203 9.03289 7.70115 9.06835 7.61532 9.08168C7.52948 9.09501 7.44166 9.08574 7.36049 9.0548C6.35272 8.67958 5.43736 8.09217 4.67641 7.33234C3.91546 6.57251 3.32669 5.65802 2.94999 4.6508C2.91659 4.56853 2.9057 4.47884 2.91844 4.39097C2.93119 4.30309 2.9671 4.2202 3.02249 4.1508C3.02249 4.1508 3.82599 3.1418 3.83949 3.1288C3.94163 3.02579 3.99893 2.88661 3.99893 2.74155C3.99893 2.59649 3.94163 2.45731 3.83949 2.3543C3.82399 2.3393 2.90349 1.1418 2.90349 1.1418C2.79894 1.04805 2.66249 0.997846 2.52212 1.00147C2.38174 1.0051 2.24806 1.06228 2.14849 1.1613L1.57349 1.6613C-1.24751 5.0533 7.38799 13.2098 10.3605 10.4008L10.816 9.8758C10.9227 9.77693 10.9868 9.64043 10.9948 9.49515C11.0027 9.34987 10.9538 9.2072 10.8585 9.0973V9.0973Z"
-      fill="#FFFFFF"
-    />
-  </Svg>
-);
-
-const EmailIcon = () => (
-  <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
-    <Path
-      d="M9.5 0.5H2.5C1.8372 0.500794 1.20178 0.764441 0.73311 1.23311C0.264441 1.70178 0.000793929 2.3372 0 3L0 9C0.000793929 9.6628 0.264441 10.2982 0.73311 10.7669C1.20178 11.2356 1.8372 11.4992 2.5 11.5H9.5C10.1628 11.4992 10.7982 11.2356 11.2669 10.7669C11.7356 10.2982 11.9992 9.6628 12 9V3C11.9992 2.3372 11.7356 1.70178 11.2669 1.23311C10.7982 0.764441 10.1628 0.500794 9.5 0.5V0.5ZM2.5 1.5H9.5C9.79939 1.50059 10.0918 1.59076 10.3395 1.7589C10.5872 1.92705 10.7789 2.16547 10.89 2.4435L7.061 6.273C6.77921 6.55366 6.39771 6.71123 6 6.71123C5.60229 6.71123 5.22079 6.55366 4.939 6.273L1.11 2.4435C1.22107 2.16547 1.41281 1.92705 1.66052 1.7589C1.90824 1.59076 2.20061 1.50059 2.5 1.5V1.5ZM9.5 10.5H2.5C2.10218 10.5 1.72064 10.342 1.43934 10.0607C1.15804 9.77936 1 9.39782 1 9V3.75L4.232 6.98C4.70131 7.44813 5.33713 7.71102 6 7.71102C6.66287 7.71102 7.29869 7.44813 7.768 6.98L11 3.75V9C11 9.39782 10.842 9.77936 10.5607 10.0607C10.2794 10.342 9.89782 10.5 9.5 10.5Z"
-      fill="#192546"
-    />
-  </Svg>
-);
-
 type ViewState = 'home' | 'detail' | 'search';
+
+// Category filter button next to "Filter questions..." (hidden for now).
+const SHOW_CATEGORY_FILTER = false;
 
 // ─── Screen ─────────────────────────────────────────────────────────────────
 
-const HelpSupportScreen = ({navigation}: any) => {
+const HelpSupportScreen = ({navigation, route}: any) => {
+  // "Your enquiry has been sent" toast handed back by SubmitEnquiry.
+  const [savedToast, clearSavedToast] = useSavedToast(route);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [view, setView] = useState<ViewState>('home');
   const [loading, setLoading] = useState(true);
@@ -132,8 +121,8 @@ const HelpSupportScreen = ({navigation}: any) => {
   const [heroSubtitle, setHeroSubtitle] = useState(
     'Search our help articles, or reach the student support team directly by phone or email.',
   );
-  const [callHref, setCallHref] = useState(FALLBACK_CALL_HREF);
-  const [emailHref, setEmailHref] = useState(FALLBACK_EMAIL_HREF);
+  // Call us / Email us — from GET /custom/v1/support (contacts), fallback until it loads.
+  const [contacts, setContacts] = useState<SupportData['contacts']>(FALLBACK_CONTACTS);
 
   const [categories, setCategories] = useState<SupportCategory[]>([]);
   const [activeCategory, setActiveCategory] = useState<SupportCategory | null>(null);
@@ -153,6 +142,16 @@ const HelpSupportScreen = ({navigation}: any) => {
   const [relatedFaqs, setRelatedFaqs] = useState<Faq[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [faqsLoading, setFaqsLoading] = useState(false);
+  // A failed load shows an error + Retry instead of looking like "no content".
+  const [faqsError, setFaqsError] = useState(false);
+  const [searchError, setSearchError] = useState(false);
+  // Where the answer page was opened from, so Back returns there (search
+  // results stay intact) rather than always jumping to the FAQ home.
+  const [detailFrom, setDetailFrom] = useState<'home' | 'search'>('home');
+  // Latest request ids — a slower, older response must not overwrite a newer
+  // one (fast category switching / repeated searches).
+  const categoryReq = useRef(0);
+  const searchReq = useRef(0);
 
   useEffect(() => {
     loadInitial();
@@ -164,11 +163,11 @@ const HelpSupportScreen = ({navigation}: any) => {
     setErrored(false);
     // PERF: hub page and categories are independent requests — run in parallel.
     const [page, cats] = await Promise.all([getHubPage(), getSupportCategories()]);
+    // Contacts don't hold up the screen — the card shows the fallback meanwhile.
+    getSupport().then(sup => { if (sup) setContacts(sup.contacts); });
     if (page) {
       setHeroTitle(page.banner_title || page.title || 'How can we help you?');
       if (page.banner_subtitle) setHeroSubtitle(page.banner_subtitle);
-      if (page.contact?.call?.href) setCallHref(page.contact.call.href);
-      if (page.contact?.email?.href) setEmailHref(page.contact.email.href);
     }
     setCategories(cats);
     const defaultCategory = cats.find(c => c.is_default) || cats[0] || null;
@@ -183,37 +182,59 @@ const HelpSupportScreen = ({navigation}: any) => {
   };
 
   const selectCategory = async (category: SupportCategory) => {
+    const req = ++categoryReq.current;
     setActiveCategory(category);
     setExpandedFaqId(null);
     setFaqFilterQuery('');
+    setFaqs([]); // clear the old category's list so the spinner shows
+    setFaqsError(false);
     setFaqsLoading(true);
-    try {
-      const data = await getSupportHubTab(category.faqs_endpoint);
-      setFaqs(data?.faqs ?? []);
-    } finally {
-      setFaqsLoading(false);
+    const data = await getSupportHubTab(category.faqs_endpoint);
+    if (req !== categoryReq.current) return; // a newer category was picked meanwhile
+    if (data) {
+      setFaqs(data.faqs ?? []);
+    } else {
+      setFaqsError(true);
     }
+    setFaqsLoading(false);
   };
 
   const handleSearch = async () => {
     const q = query.trim();
     if (!q) return;
+    const req = ++searchReq.current;
     setSearchLoading(true);
+    setSearchError(false);
     setView('search');
     const result = await searchSupportHub(q);
+    if (req !== searchReq.current) return;
     setSearchResults(result.faqs);
+    setSearchError(!!result.failed);
     setSearchLoading(false);
   };
 
   const openFaq = async (faq: Faq) => {
+    // Opening a Related FAQ from an answer keeps the original origin.
+    const from = view === 'detail' ? detailFrom : view;
+    setDetailFrom(from);
     setDetailLoading(true);
     setView('detail');
     const full = await getFaqDetail(faq);
     setActiveFaq(full);
-    setActiveFaqBlocks(parseFaqHtml(full.content_html || ''));
-    // Related = other FAQs from the same list currently loaded (search
-    // results or the active category's list) sharing a category.
-    const pool = view === 'search' ? searchResults : faqs;
+    const blocks = parseFaqHtml(full.content_html || '');
+    // No parsable HTML → fall back to the plain-text answer, one paragraph per blank line.
+    setActiveFaqBlocks(
+      blocks.length || !full.content_text
+        ? blocks
+        : full.content_text
+            .split(/\n\s*\n/)
+            .map(t => t.trim())
+            .filter(Boolean)
+            .map(t => ({type: 'paragraph' as const, segments: [{text: t}]})),
+    );
+    // Related = other FAQs from the same list the answer was opened from
+    // (search results or the active category's list) sharing a category.
+    const pool = from === 'search' ? searchResults : faqs;
     const related = getRelatedFaqs(
       full,
       pool.filter(f => f.categories?.some(c => full.categories?.some(fc => fc.slug === c.slug))),
@@ -222,24 +243,48 @@ const HelpSupportScreen = ({navigation}: any) => {
     setDetailLoading(false);
   };
 
-  const goHome = () => {
-    setView('home');
-    setActiveFaq(null);
+  // On-screen back arrow AND the Android system Back both use this:
+  // answer → where it was opened from (search results or FAQ home);
+  // search results → FAQ home.
+  const goBack = () => {
+    if (view === 'detail') {
+      setView(detailFrom);
+      setActiveFaq(null);
+    } else {
+      setView('home');
+    }
   };
 
+  // Android hardware Back / back gesture: step back inside the screen first;
+  // only leave Help & Support from the FAQ home. Focus-scoped so it never
+  // intercepts Back on a screen pushed on top (e.g. Submit an Enquiry).
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (view === 'home') return false; // default: leave the screen
+        goBack();
+        return true;
+      });
+      return () => sub.remove();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [view, detailFrom]),
+  );
+
+  // Links inside answers: if the device can't open it (no mail app, iPad
+  // with tel:), show the address instead of the tap doing nothing.
   const handleLinkPress = (url?: string) => {
-    if (url) Linking.openURL(url);
+    if (!url) return;
+    Linking.openURL(url).catch(() => {
+      const shown = url.replace(/^(mailto|tel):/i, '').split('?')[0];
+      Alert.alert("Couldn't open this link", shown);
+    });
   };
 
-  // Dial pad pre-filled with the support number — tel: opens the native
-  // dialer on both iOS and Android without placing the call automatically.
-  const handleCall = () => {
-    Linking.openURL(callHref);
-  };
-
-  // Opens the device's default mail client with the To: field pre-filled.
-  const handleEmail = () => {
-    Linking.openURL(emailHref);
+  // Call us / Email us now live in ContactOptionsCard (under the FAQs),
+  // which also catches tel:/mailto: failures. Enquiry form → SubmitEnquiry;
+  // the mailto link is passed along as the form's fallback if sending fails.
+  const handleEnquiry = () => {
+    navigation.navigate('SubmitEnquiry', {supportEmail: contacts.email});
   };
 
   const handleBrowseGlossary = () => {
@@ -275,7 +320,7 @@ const HelpSupportScreen = ({navigation}: any) => {
 
       {view !== 'home' && (
         <View style={s.topBar}>
-          <BackButton onPress={goHome} />
+          <BackButton onPress={goBack} />
         </View>
       )}
 
@@ -338,27 +383,20 @@ const HelpSupportScreen = ({navigation}: any) => {
         </View>
       ) : errored ? (
         <View style={s.centerFill}>
-          <Text style={s.errorText}>{"Couldn't load Help & Support. Pull down to try again."}</Text>
+          <Text style={s.errorText}>{"Couldn't load Help & Support. Check your connection and tap Retry."}</Text>
           <TouchableOpacity style={s.retryBtn} onPress={loadInitial} activeOpacity={0.85}>
             <Text style={s.viewAnswerText}>{'Retry'}</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <ScrollView style={s.scroll} showsVerticalScrollIndicator={false} contentContainerStyle={s.scrollContent}>
-          {/* ── Home: call/email + FAQ list ──────────────────────────────── */}
+        <ScrollView
+          style={s.scroll}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={s.scrollContent}
+          keyboardShouldPersistTaps="handled">
+          {/* ── Home: FAQ list + contact card (Call / Email / Enquiry) ────── */}
           {view === 'home' && (
             <View style={s.body}>
-              <View style={s.ctaRow}>
-                <TouchableOpacity style={s.callBtn} onPress={handleCall} activeOpacity={0.85}>
-                  <CallIcon />
-                  <Text style={s.callBtnText}>{'Call Us'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={s.emailBtn} onPress={handleEmail} activeOpacity={0.85}>
-                  <EmailIcon />
-                  <Text style={s.emailBtnText}>{'Email Us'}</Text>
-                </TouchableOpacity>
-              </View>
-
               <View style={s.faqSection}>
                 <Text style={s.faqHeading}>{'Frequently Asked Questions'}</Text>
                 <Text style={s.faqSubheading}>
@@ -376,9 +414,14 @@ const HelpSupportScreen = ({navigation}: any) => {
                       onChangeText={setFaqFilterQuery}
                     />
                   </View>
-                  <TouchableOpacity style={s.filterIconBtn} onPress={openFilterModal} activeOpacity={0.7}>
-                    <FilterIcon />
-                  </TouchableOpacity>
+                  {/* Category filter button hidden (Tina, 18 Dec): GET /support
+                      has no FAQ categories, so the search box takes the full
+                      width. Bring it back if /support returns categories. */}
+                  {SHOW_CATEGORY_FILTER ? (
+                    <TouchableOpacity style={s.filterIconBtn} onPress={openFilterModal} activeOpacity={0.7}>
+                      <FilterIcon />
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
 
                 {filteredFaqs.map(f => {
@@ -401,14 +444,31 @@ const HelpSupportScreen = ({navigation}: any) => {
                   );
                 })}
                 {faqsLoading && !faqs.length && (
-                  <ActivityIndicator color="#0C4D91" style={{marginVertical: 24}} />
+                  <ActivityIndicator color="#0C4D91" style={s.listSpinner} />
                 )}
-                {!faqsLoading && !filteredFaqs.length && (
+                {!faqsLoading && faqsError && (
+                  <View style={s.inlineError}>
+                    <Text style={s.emptyText}>{"Couldn't load these questions. Check your connection and try again."}</Text>
+                    <TouchableOpacity
+                      style={s.retryBtn}
+                      onPress={() => activeCategory && selectCategory(activeCategory)}
+                      activeOpacity={0.85}>
+                      <Text style={s.viewAnswerText}>{'Retry'}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+                {!faqsLoading && !faqsError && !filteredFaqs.length && (
                   <Text style={s.emptyText}>
                     {faqs.length ? 'No matching questions.' : 'No FAQs in this category yet.'}
                   </Text>
                 )}
               </View>
+
+              <ContactOptionsCard
+                phones={contacts.phones}
+                email={contacts.email}
+                onEnquiry={handleEnquiry}
+              />
             </View>
           )}
 
@@ -478,6 +538,13 @@ const HelpSupportScreen = ({navigation}: any) => {
 
               {searchLoading ? (
                 <ActivityIndicator size="small" color="#0C4D91" />
+              ) : searchError ? (
+                <View style={s.inlineError}>
+                  <Text style={s.emptyText}>{"Couldn't search right now. Check your connection and try again."}</Text>
+                  <TouchableOpacity style={s.retryBtn} onPress={handleSearch} activeOpacity={0.85}>
+                    <Text style={s.viewAnswerText}>{'Retry'}</Text>
+                  </TouchableOpacity>
+                </View>
               ) : searchResults.length ? (
                 searchResults.map(f => (
                   <View key={f.id} style={s.relatedCard}>
@@ -496,6 +563,7 @@ const HelpSupportScreen = ({navigation}: any) => {
       )}
 
       <ProfileDrawer visible={drawerOpen} onClose={() => setDrawerOpen(false)} navigation={navigation} />
+      <SuccessToast visible={!!savedToast} message={savedToast || ''} onHide={clearSavedToast} duration={4000} />
 
       {/* ── Filter modal (category picker) ───────────────────────────────── */}
       <Modal transparent visible={filterModalVisible} animationType="slide" onRequestClose={closeFilterModal}>
@@ -548,6 +616,8 @@ const s = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: '#46B0E3',
   },
+  listSpinner: {marginVertical: 24},
+  inlineError: {alignItems: 'center', gap: 12, paddingVertical: 12},
   emptyText: {color: '#8F9098', fontFamily: 'Runda', fontSize: 13, textAlign: 'center', paddingVertical: 12},
 
   topBar: {paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4, backgroundColor: '#FFFFFF'},
@@ -641,37 +711,6 @@ const s = StyleSheet.create({
   searchBtnText: {color: '#FFFFFF', fontFamily: 'Runda', fontSize: 14, fontWeight: '700'},
 
   body: {paddingHorizontal: 16, paddingTop: 24, gap: 24},
-
-  // ── Call / Email ──
-  ctaRow: {flexDirection: 'row', gap: 12, alignSelf: 'stretch'},
-  callBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    minHeight: 36,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 5,
-    backgroundColor: '#192546',
-  },
-  callBtnText: {color: '#FFFFFF', fontFamily: 'Runda', fontSize: 14, fontWeight: '600'},
-  emailBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    minHeight: 36,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 5,
-    borderWidth: 1,
-    borderColor: '#192546',
-    backgroundColor: '#FFFFFF',
-  },
-  emailBtnText: {color: '#192546', fontFamily: 'Runda', fontSize: 14, fontWeight: '600'},
 
   // ── FAQ section ──
   faqSection: {gap: 12},

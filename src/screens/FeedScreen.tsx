@@ -61,7 +61,8 @@ import NotificationPermissionModal from '../components/NotificationPermissionMod
 import {requestUserPermissionAndRegister} from '../api/pushNotifications';
 import {getUserIdFromToken} from '../api/profileApi';
 import {getTopicTagsAndVoices} from '../api/forumsApi';
-import Svg, {Path, Circle, Defs, LinearGradient as SvgLinearGradient, Stop, Ellipse, Rect} from 'react-native-svg';
+import Svg, {Path, Circle, Defs, LinearGradient as SvgLinearGradient, Stop, Ellipse, Rect, G, ClipPath} from 'react-native-svg';
+import {getProjectByKey, flagEmoji, PMListing} from '../api/pmDirectoryApi';
 import MaskedView from '@react-native-masked-view/masked-view';
 import AppHeader from '../components/AppHeader';
 
@@ -240,6 +241,61 @@ const PeopleIcon = () => (
 
 // Gradient "New Forum"/"Forum Reply" label text — same MaskedView technique
 // as MemberProfileScreen (RN has no CSS background-clip:text equivalent).
+// ─── Feed/PMDirectory Project Post (Figma, 17 Dec) ───────────────────────────
+// 14×14 PMDirectory mark, Purple Gradient.
+const PMDirectoryMark = () => (
+  <Svg width={14} height={14} viewBox="0 0 14 14" fill="none">
+    <Defs>
+      <SvgLinearGradient id="pmdMarkA" x1="13.0455" y1="11.2159" x2="1.72437" y2="11.7004" gradientUnits="userSpaceOnUse">
+        <Stop stopColor="#E257E4" />
+        <Stop offset="1" stopColor="#005AB4" />
+      </SvgLinearGradient>
+      <SvgLinearGradient id="pmdMarkB" x1="13.0455" y1="11.2159" x2="1.72437" y2="11.7004" gradientUnits="userSpaceOnUse">
+        <Stop stopColor="#E257E4" />
+        <Stop offset="1" stopColor="#005AB4" />
+      </SvgLinearGradient>
+      <ClipPath id="pmdMarkClip">
+        <Rect width={14} height={14} fill="white" />
+      </ClipPath>
+    </Defs>
+    <G clipPath="url(#pmdMarkClip)">
+      <Path d="M7.09754 0.615234C6.73165 1.16729 6.52244 1.81601 6.43513 2.50989L6.42643 2.58214V2.65474L6.44675 6.69491V6.69891C6.44985 7.05467 6.58388 7.39606 6.82169 7.65842L6.87069 7.70959L6.92187 7.75824C7.18413 7.99603 7.52524 8.13008 7.88084 8.13323C7.99403 8.13421 8.10673 8.12119 8.21656 8.09585L8.21803 8.22801L8.21838 8.27666L8.22307 8.32454C8.3014 9.12856 8.60919 9.83976 9.17437 10.4051C9.86436 11.0951 10.6733 11.3586 11.4963 11.3533V11.3541C12.2887 11.3496 13.0094 11.0344 13.6345 10.4592L13.6359 10.4577C13.6542 10.4409 13.6716 10.4234 13.6893 10.4062V11.3958C13.6893 12.833 12.5244 13.998 11.0875 13.998H2.91079C1.47391 13.998 0.309082 12.833 0.309082 11.3958V3.21744C0.309082 1.78028 1.47391 0.615234 2.91079 0.615234H7.09754Z" fill="url(#pmdMarkA)" />
+      <Path d="M8.4064 0.791175C7.92963 1.22205 7.64277 1.84706 7.54148 2.65215L7.5615 6.69189C7.56227 6.77889 7.59727 6.86216 7.6588 6.92368C7.72033 6.9852 7.80356 7.02023 7.89057 7.021C7.93334 7.02135 7.97569 7.01302 8.01531 6.99684C8.05486 6.98066 8.09077 6.95673 8.12101 6.92651C8.15125 6.89627 8.17519 6.86032 8.19136 6.82075C8.20753 6.78118 8.21586 6.73875 8.21544 6.696L8.19136 2.6999C8.27333 2.08075 8.49495 1.59771 8.8481 1.27914C9.32557 0.848302 9.84133 0.67089 10.4316 0.654877C11.0098 0.639214 11.6028 0.847658 12.0966 1.34151C12.4773 1.72238 12.694 2.15398 12.7546 2.64445L12.8391 8.32517C12.8044 8.65571 12.6693 8.94054 12.4338 9.15817C12.1006 9.46463 11.7926 9.58636 11.4778 9.58811C11.0826 9.59077 10.74 9.47807 10.4222 9.1602C10.1693 8.90729 10.0244 8.58893 9.98511 8.19168L9.93352 3.17323C9.92449 2.88501 9.96418 2.69797 10.0328 2.60467C10.0834 2.53417 10.1506 2.47721 10.2284 2.43885C10.3063 2.40049 10.3926 2.38205 10.4794 2.38494C10.65 2.38961 10.7804 2.45599 10.9003 2.60261C10.9758 2.69486 11.0198 2.8087 11.0315 2.95351L11.0866 7.57204C11.088 7.65905 11.1233 7.742 11.1852 7.80311C11.2471 7.86422 11.3305 7.89859 11.4174 7.89887C11.4601 7.89894 11.5023 7.89054 11.5417 7.87416C11.5713 7.86184 11.599 7.84504 11.6235 7.82467L11.6472 7.80311C11.6771 7.77273 11.7008 7.73668 11.7167 7.69706C11.7327 7.65744 11.7404 7.61502 11.7398 7.57232L11.6839 2.93092C11.6602 2.63411 11.5673 2.39259 11.4041 2.19269C11.1645 1.89977 10.8545 1.74175 10.4897 1.73142C10.2988 1.72549 10.1094 1.76613 9.93786 1.85001C9.76629 1.93392 9.61768 2.05862 9.50512 2.21297C9.33593 2.44356 9.26698 2.76596 9.28035 3.17913L9.33243 8.21919C9.38843 8.79368 9.59892 9.25526 9.96278 9.61912C10.4202 10.0766 10.9322 10.2448 11.4895 10.2411C11.966 10.2384 12.4282 10.0563 12.8793 9.64124C13.2342 9.31371 13.439 8.88132 13.4907 8.35982L13.4052 2.60723C13.3242 1.93243 13.039 1.36564 12.5552 0.88179C11.9248 0.251362 11.1554 -0.0195649 10.4057 0.00109485C9.67046 0.0214282 9.00742 0.248763 8.4064 0.791175Z" fill="url(#pmdMarkB)" />
+    </G>
+  </Svg>
+);
+
+// "PMDirectory Project": Purple Gradient text (blue → pink, left to right).
+const PMProjectLabel = () => (
+  <MaskedView maskElement={<Text style={styles.pmLabelText}>{'PMDirectory Project'}</Text>}>
+    <LinearGradient colors={['#005AB4', '#E257E4']} start={{x: 0, y: 0}} end={{x: 1, y: 0}}>
+      <Text style={[styles.pmLabelText, {opacity: 0}]}>{'PMDirectory Project'}</Text>
+    </LinearGradient>
+  </MaskedView>
+);
+
+// The Feed post carries only pm_project {key, …}; the chips (industry,
+// approach, budget, year) come from the directory listing, fetched once per
+// project and kept for the session.
+const projectListingCache = new Map<string, PMListing | null>();
+const useProjectListing = (key: string | undefined) => {
+  const [listing, setListing] = useState<PMListing | null>(key ? projectListingCache.get(key) ?? null : null);
+  useEffect(() => {
+    if (!key || projectListingCache.has(key)) return;
+    let alive = true;
+    getProjectByKey(key)
+      .then(l => {
+        projectListingCache.set(key, l);
+        if (alive) setListing(l);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [key]);
+  return listing;
+};
+
 const ForumBadgeLabel = ({text}: {text: string}) => (
   <MaskedView maskElement={<Text style={styles.forumBadgeText}>{text}</Text>}>
     <LinearGradient
@@ -708,6 +764,23 @@ const PostCard = React.memo(({
   const isForumPost = post.type === 'forum';
   const isExpanded = expandedId === post.id;
   const isIntro = post.type === 'intro';
+  // PMDirectory project post — only when the server sent pm_project.
+  const pm = post.type === 'project' ? post.pmProject : null;
+  const isProject = !!pm;
+  const openProject = () => {
+    if (pm) navigation?.push('PMProjectDetail', {projectKey: pm.key});
+  };
+  // Chips from pm_project when the server sends them, else from the listing.
+  const pmListing = useProjectListing(pm?.chips ? undefined : pm?.key);
+  const chipSrc = pm?.chips ?? pmListing;
+  const pmChips = chipSrc
+    ? [
+        chipSrc.industry,
+        chipSrc.approach,
+        chipSrc.budgetLabel ? `Budget ${chipSrc.budgetLabel}` : '',
+        chipSrc.year,
+      ].filter(Boolean)
+    : [];
   const isOwnPost = post.author.id === myUserId;
   const [textExpanded, setTextExpanded] = useState(false);
   // forumMeta.type is the exact "New Forum"/"Forum Reply" label computed in
@@ -759,7 +832,11 @@ const PostCard = React.memo(({
       </View>
 
       {/* Post body */}
-      {post.title ? <Text style={styles.postTitle}>{post.title}</Text> : null}
+      {isProject && pm.name ? (
+        <Text style={[styles.postTitle, styles.pmTitle]} onPress={openProject}>{pm.name}</Text>
+      ) : post.title ? (
+        <Text style={styles.postTitle}>{post.title}</Text>
+      ) : null}
       <LinkifiedText
         text={displayedContent}
         style={styles.postContent}
@@ -794,6 +871,36 @@ const PostCard = React.memo(({
             <Text style={styles.linkPreviewUrl}>{post.linkPreview.url}</Text>
           </View>
         </TouchableOpacity>
+      ) : null}
+
+      {/* PMDirectory project: chips, "PMDirectory Project" label, View Project */}
+      {isProject ? (
+        <View style={styles.pmBlock}>
+          {pmChips.length > 0 && (
+            <View style={styles.pmChips}>
+              {pmChips.map(c => (
+                <View key={c} style={styles.pmChip}>
+                  <Text style={styles.pmChipText} numberOfLines={1}>{c}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          <View style={styles.pmLabelRow}>
+            <PMDirectoryMark />
+            <View style={styles.pmLabelGap} />
+            <PMProjectLabel />
+          </View>
+          <TouchableOpacity activeOpacity={0.85} onPress={openProject} style={styles.pmViewWrap}>
+            <LinearGradient
+              colors={['#005AB4', '#E257E4']}
+              locations={[0.11, 0.92]}
+              start={{x: 0, y: 0.5}}
+              end={{x: 1, y: 0.5}}
+              style={styles.pmViewBtn}>
+              <Text style={styles.pmViewBtnText}>{'View Project'}</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
       ) : null}
 
       {/* Tags row — own row, above the forum-type badge. */}
@@ -879,7 +986,7 @@ const PostCard = React.memo(({
 
           <TouchableOpacity
             style={styles.statBtn}
-            onPress={() => onCommentPress(post.id)}>
+            onPress={() => (isProject ? openProject() : onCommentPress(post.id))}>
             <CommentIcon />
             <Text style={styles.statText}>{`${post.comments} Comment${post.comments > 1 ? 's' : ''}`}</Text>
           </TouchableOpacity>
@@ -894,7 +1001,39 @@ const PostCard = React.memo(({
         </View>
       )}
 
-      {!isForumPost && isExpanded && (
+      {/* Project comments live on the project (comments endpoint), so the
+          preview and "View all" open Project details instead of the
+          activity's CommentsPanel. */}
+      {isProject && pm.latestComment ? (
+        <TouchableOpacity style={styles.pmComments} activeOpacity={0.85} onPress={openProject}>
+          <View style={styles.pmLatest}>
+            {pm.latestComment.author.avatar ? (
+              <Image source={{uri: pm.latestComment.author.avatar}} style={styles.pmLatestAvatar} />
+            ) : (
+              <View style={[styles.pmLatestAvatar, styles.pmLatestAvatarFallback]}>
+                <Text style={styles.pmLatestInitials}>{pm.latestComment.author.initials || '?'}</Text>
+              </View>
+            )}
+            <View style={styles.pmLatestBody}>
+              <Text style={styles.pmLatestName} numberOfLines={1}>
+                {pm.latestComment.author.name}
+                {flagEmoji(pm.latestComment.author.cc) ? ` ${flagEmoji(pm.latestComment.author.cc)}` : ''}
+              </Text>
+              {(pm.latestComment.author.title || pm.latestComment.timeAgo) ? (
+                <Text style={styles.pmLatestMeta} numberOfLines={1}>
+                  {[pm.latestComment.author.title, pm.latestComment.author.company, pm.latestComment.timeAgo].filter(Boolean).join(', ')}
+                </Text>
+              ) : null}
+              <Text style={styles.pmLatestText} numberOfLines={3}>{pm.latestComment.content}</Text>
+            </View>
+          </View>
+          {pm.commentCount > 1 ? (
+            <Text style={styles.pmViewAll}>{`View all ${pm.commentCount} comments`}</Text>
+          ) : null}
+        </TouchableOpacity>
+      ) : null}
+
+      {!isForumPost && !isProject && isExpanded && (
         <CommentsPanel
           postId={post.id}
           myUserId={myUserId}
@@ -1895,6 +2034,38 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   statBtn: {flexDirection: 'row', alignItems: 'center', gap: 5},
+  // Feed/PMDirectory Project Post (Figma, 17 Dec). Card = postCard
+  // (radius 8, #FFF, 0 0 10.023 rgba(0,0,0,.15)).
+  pmTitle: {fontSize: 18, lineHeight: 24, marginBottom: 8},
+  pmBlock: {marginTop: 4},
+  pmChips: {flexDirection: 'row', flexWrap: 'wrap', marginBottom: 4},
+  pmChip: {
+    paddingVertical: 4, paddingHorizontal: 10, borderRadius: 30,
+    borderWidth: 0.5, borderColor: '#192647', marginRight: 8, marginBottom: 8, maxWidth: '100%',
+  },
+  pmChipText: {color: '#192647', fontFamily: 'Runda-Medium', fontSize: 12},
+  pmLabelRow: {flexDirection: 'row', alignItems: 'center', marginTop: 4, marginBottom: 12},
+  pmLabelGap: {width: 6},
+  pmLabelText: {fontFamily: 'Runda-Medium', fontSize: 14, lineHeight: 18},
+  pmViewWrap: {alignSelf: 'stretch', marginBottom: 4},
+  // 36 tall, padding 12/16, radius 5, Purple Gradient (267deg, #E257E4 8% → #005AB4 89%).
+  pmViewBtn: {height: 36, paddingHorizontal: 16, borderRadius: 5, alignItems: 'center', justifyContent: 'center'},
+  pmViewBtnText: {color: '#FFFFFF', fontFamily: 'Runda-Medium', fontSize: 14},
+  // Latest comment: full card width, padding 16, gap 12, 1px #E8E9F1 top
+  // border, Neutral Light / Light #F8F9FE, bottom corners follow the card.
+  pmComments: {
+    marginHorizontal: -16, padding: 16, borderTopWidth: 1, borderTopColor: '#E8E9F1',
+    backgroundColor: '#F8F9FE', borderBottomLeftRadius: 8.201, borderBottomRightRadius: 8.201,
+  },
+  pmLatest: {flexDirection: 'row', alignItems: 'flex-start'},
+  pmLatestAvatar: {width: 32, height: 32, borderRadius: 16},
+  pmLatestAvatarFallback: {backgroundColor: '#E8E9F1', alignItems: 'center', justifyContent: 'center'},
+  pmLatestInitials: {fontSize: 12, fontFamily: 'Runda-Bold', color: '#192546'},
+  pmLatestBody: {flex: 1, marginLeft: 8},
+  pmLatestName: {fontSize: 13, fontFamily: 'Runda-Medium', color: '#192546'},
+  pmLatestMeta: {fontSize: 12, fontFamily: 'Runda-Normal', color: '#71727A', marginTop: 1},
+  pmLatestText: {fontSize: 14, lineHeight: 20, fontFamily: 'Runda-Normal', color: '#192546', marginTop: 4},
+  pmViewAll: {fontSize: 14, fontFamily: 'Runda-Medium', color: '#46B0E3', marginTop: 12},
   statText: {fontSize: 13, color: '#192546', fontWeight: '700'},
   statTextActive: {color: '#0C4D91', fontFamily: 'Runda', fontSize: 12, fontWeight: '500'},
   seeIntrosText: {fontSize: 13, color: '#1A3A6B', fontWeight: '600'},
