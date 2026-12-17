@@ -24,6 +24,10 @@
  *                                        transactions on next launch so they can
  *                                        be retried.
  *
+ * NOTE (18 Dec 2026): react-native-iap is removed for release 2.2.0 (its
+ * nitro-modules dependency doesn't build on iOS with RN 0.87); the imports
+ * below point to ./iapDisabled. See that file to bring purchases back.
+ *
  * Needs: react-native-iap + react-native-nitro-modules (package.json; iOS also
  * `cd ios && pod install`), the two subscriptions created in Play Console AND
  * App Store Connect with the IDs below, and the backend endpoint below.
@@ -40,8 +44,8 @@ import {
   purchaseErrorListener,
   deepLinkToSubscriptions,
   ErrorCode,
-} from 'react-native-iap';
-import type {Purchase, PurchaseError, ProductSubscription} from 'react-native-iap';
+} from './iapDisabled'; // was 'react-native-iap' — removed while membership is hidden (see iapDisabled.ts)
+import type {Purchase, PurchaseError, ProductSubscription} from './iapDisabled';
 import {apiRequest, BASE_URL} from './apiClient';
 import {getUserIdFromToken} from './profileApi';
 
