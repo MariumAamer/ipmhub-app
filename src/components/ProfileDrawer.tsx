@@ -313,11 +313,11 @@ const MENU_ITEMS = [
 // sells outside In-App Purchase (Guideline 3.1.1). "Membership" is shown on
 // iOS: memberships are bought through Apple In-App Purchase.
 const IOS_HIDDEN_MENU_KEYS = ['Store'];
-// Not in this release (both platforms): Gold/Silver membership, PM Directory
-// and Members. Their screens are kept out of the build — remove a key here
-// and re-enable its route in AppNavigator to bring it back.
-const RELEASE_HIDDEN_MENU_KEYS: string[] = [];
-const SHOW_UPGRADE = true;
+// Not in this release (both platforms): Gold/Silver membership (menu item
+// and the Upgrade button). Members and PM Directory are in. Remove the key
+// and set SHOW_UPGRADE back to true to bring membership back.
+const RELEASE_HIDDEN_MENU_KEYS: string[] = ['Membership'];
+const SHOW_UPGRADE = false;
 const VISIBLE_MENU_ITEMS = MENU_ITEMS.filter(
   item =>
     !RELEASE_HIDDEN_MENU_KEYS.includes(item.key) &&
